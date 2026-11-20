@@ -1,0 +1,128 @@
+{
+  "name": "@toloxia-beta/primitives",
+  "version": "0.6.0",
+  "description": "Framework-neutral web platform layer for the Toloxia UI ecosystem: CSS tokens and native-control styling plus minimal, dependency-free DOM utilities. No React, no Next.js.",
+  "keywords": [
+    "css",
+    "design-tokens",
+    "native",
+    "accessibility",
+    "aria",
+    "html",
+    "framework-agnostic",
+    "primitives"
+  ],
+  "license": "Apache-2.0",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/toloxia/primitives.git"
+  },
+  "homepage": "https://toloxia.tech",
+  "bugs": {
+    "url": "https://github.com/toloxia/primitives/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "sideEffects": [
+    "./dist/style/*.css",
+    "./dist/elements/index.js"
+  ],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./announce": {
+      "types": "./dist/announce/announce.d.ts",
+      "import": "./dist/announce/announce.js",
+      "default": "./dist/announce/announce.js"
+    },
+    "./focus/tabbable": {
+      "types": "./dist/focus/tabbable.d.ts",
+      "import": "./dist/focus/tabbable.js",
+      "default": "./dist/focus/tabbable.js"
+    },
+    "./dom/scroll-lock": {
+      "types": "./dist/dom/scroll-lock.d.ts",
+      "import": "./dist/dom/scroll-lock.js",
+      "default": "./dist/dom/scroll-lock.js"
+    },
+    "./capabilities": {
+      "types": "./dist/dom/capabilities.d.ts",
+      "import": "./dist/dom/capabilities.js",
+      "default": "./dist/dom/capabilities.js"
+    },
+    "./elements": {
+      "types": "./dist/elements/index.d.ts",
+      "import": "./dist/elements/index.js",
+      "default": "./dist/elements/index.js"
+    },
+    "./components": {
+      "types": "./dist/components/index.d.ts",
+      "import": "./dist/components/index.js",
+      "default": "./dist/components/index.js"
+    },
+    "./components/auto": {
+      "types": "./dist/components/auto.d.ts",
+      "import": "./dist/components/auto.js",
+      "default": "./dist/components/auto.js"
+    },
+    "./components/*": {
+      "types": "./dist/components/*.d.ts",
+      "import": "./dist/components/*.js",
+      "default": "./dist/components/*.js"
+    },
+    "./date": {
+      "types": "./dist/date/date-math.d.ts",
+      "import": "./dist/date/date-math.js",
+      "default": "./dist/date/date-math.js"
+    },
+    "./style": "./dist/style/index.css",
+    "./style/*": "./dist/style/*.css",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "AGENTS.md",
+    "README.md",
+    "ARCHITECTURE.md",
+    "NATIVE-PATTERNS.md",
+    "MIGRATION.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc && tsc-alias -p tsconfig.json && node scripts/copy-css.mts",
+    "dev": "tsc --watch",
+    "fallow": "fallow audit",
+    "lint": "oxlint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "clean": "node scripts/clean.mts"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@testing-library/dom": "^10.4.1",
+    "@toloxia/oxlint-config": "workspace:*",
+    "@toloxia/typescript-config": "workspace:*",
+    "@vitest/coverage-v8": "^5.0.0",
+    "esbuild": "^0.28.2",
+    "fallow": "^3.25.0",
+    "jsdom": "^30.0.1",
+    "oxlint": "^1.82.0",
+    "prettier": "^3.9.6",
+    "tsc-alias": "^1.9.5",
+    "typescript": "~7.0.2",
+    "vitest": "^5.0.0"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  }
+}

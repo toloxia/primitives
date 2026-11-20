@@ -1,0 +1,4 @@
+{
+  "extends": ["./node_modules/@toloxia/oxlint-config/oxlintrc.json"],
+  "ignorePatterns": ["dist/**", "coverage/**", "node_modules/**"]
+}

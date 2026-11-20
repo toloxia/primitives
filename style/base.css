@@ -1,0 +1,36 @@
+/*
+ * A minimal, opinion-free baseline. Not a full reset, only the defaults the
+ * native-control styling and focus ring rely on. Apps are free to layer a
+ * heavier reset on top (in their own `utilities` or `base` layer).
+ */
+@layer toloxia.base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  /* Native controls should inherit the app font unless they opt out. */
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+
+  img,
+  svg,
+  video,
+  canvas {
+    display: block;
+    max-inline-size: 100%;
+    block-size: auto;
+  }
+
+  /* Progress / meter never render a visible track without a size of their own. */
+  progress,
+  meter {
+    accent-color: var(--tx-accent);
+  }
+}

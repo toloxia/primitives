@@ -1,0 +1,54 @@
+/*
+ * Design tokens required by the primitive styling.
+ *
+ * These are deliberately *neutral* structural tokens (motion durations, focus
+ * ring geometry, radii, a small spacing scale, and a two-tone surface/text
+ * default). They are the values the primitive CSS depends on, not a brand.
+ * A styling layer built on top overrides these in its own `:root` to express
+ * a visual identity; the primitives never hard
+ * code color, so overriding a token re-skins every native control at once.
+ */
+@layer toloxia.tokens {
+  :root {
+    /* Motion */
+    --tx-duration-fast: 120ms;
+    --tx-duration-base: 180ms;
+    --tx-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --tx-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+    /* Focus ring */
+    --tx-focus-ring-width: 2px;
+    --tx-focus-ring-offset: 2px;
+    --tx-focus-ring-color: currentColor;
+
+    /* Geometry */
+    --tx-radius-sm: 4px;
+    --tx-radius-md: 8px;
+    --tx-radius-lg: 12px;
+    --tx-border-width: 1px;
+
+    /* Spacing scale */
+    --tx-space-1: 4px;
+    --tx-space-2: 8px;
+    --tx-space-3: 12px;
+    --tx-space-4: 16px;
+    --tx-space-5: 24px;
+
+    /* Neutral surface palette (override per brand) */
+    --tx-surface: light-dark(#ffffff, #14161a);
+    --tx-surface-muted: light-dark(#f4f5f7, #1d2025);
+    --tx-text: light-dark(#14161a, #f4f5f7);
+    --tx-text-muted: light-dark(#5b6169, #a2a9b3);
+    --tx-border: light-dark(#d5d8de, #333842);
+    --tx-accent: light-dark(#2b5ce6, #7aa2ff);
+    --tx-danger: light-dark(#c62b2b, #ff7a7a);
+
+    /* Elevation */
+    --tx-shadow-popover: 0 10px 30px -12px rgb(0 0 0 / 0.35);
+  }
+
+  /* Honour the OS color-scheme so native form controls and scrollbars match. */
+  :root {
+    color-scheme: light dark;
+  }
+}

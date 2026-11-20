@@ -1,0 +1,39 @@
+/*
+ * Motion primitives + reduced-motion behavior.
+ *
+ * The primitives ship a small set of reusable enter/exit keyframes so an
+ * overlay, disclosure, or toast can animate without bespoke CSS. Every motion
+ * is disabled under `prefers-reduced-motion: reduce`, where the platform
+ * switches to instant (opacity-only) presentation.
+ */
+@layer toloxia.motion {
+  @keyframes tx-fade-in {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+  }
+
+  @keyframes tx-fade-out {
+    from { opacity: 1; }
+    to   { opacity: 0; }
+  }
+
+  @keyframes tx-pop-in {
+    from { opacity: 0; transform: scale(0.96) translateY(-2px); }
+    to   { opacity: 1; transform: none; }
+  }
+
+  [data-tx-animate="fade-in"]  { animation: tx-fade-in var(--tx-duration-base) var(--tx-ease-out) both; }
+  [data-tx-animate="fade-out"] { animation: tx-fade-out var(--tx-duration-fast) var(--tx-ease-in-out) both; }
+  [data-tx-animate="pop-in"]   { animation: tx-pop-in var(--tx-duration-base) var(--tx-ease-out) both; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

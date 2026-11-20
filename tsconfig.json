@@ -1,0 +1,13 @@
+{
+  "extends": "@toloxia/typescript-config/library",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "paths": {
+      "@primitives": ["./src/index.ts"],
+      "@primitives/*": ["./src/*"]
+    }
+  },
+  "include": ["src/**/*"]
+}

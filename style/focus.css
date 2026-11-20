@@ -1,0 +1,20 @@
+/*
+ * Keyboard focus visibility.
+ *
+ * `:focus-visible` gives a ring on keyboard/AT focus while suppressing it on
+ * mouse focus, no JavaScript, native browser support. The ring is offset so
+ * it clears rounded borders, and drawn with an outline (not box-shadow) so it
+ * survives forced-colors mode and stacking.
+ */
+@layer toloxia.focus {
+  :focus-visible {
+    outline: var(--tx-focus-ring-width) solid var(--tx-focus-ring-color);
+    outline-offset: var(--tx-focus-ring-offset);
+  }
+
+  /* A control that already paints its own focus treatment opts in by setting
+     the ring to transparent on the outline and drawing a box-shadow instead. */
+  :where([data-tx-focus-ring="none"]):focus-visible {
+    outline: none;
+  }
+}

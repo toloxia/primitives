@@ -1,0 +1,113 @@
+/**
+ * The unstyled component layer: behavior for the markup contracts that
+ * plain HTML cannot carry alone, one module per family.
+ *
+ * Every export is an `init<Family>(root?)` that wires declarative markup
+ * (discovered by ARIA roles and `data-tlx-*` hints) and is idempotent —
+ * safe to call again after DOM changes. Styling is deliberately absent:
+ * the contracts expose ARIA state and `data-state="open|closed"` hooks and
+ * the consumer's stylesheet does the rest.
+ *
+ * Import everything at once:
+ *
+ * ```js
+ * import { initComponents } from "@toloxia-beta/primitives/components";
+ * initComponents();
+ * ```
+ *
+ * …or one family (tree-shakes the rest):
+ *
+ * ```js
+ * import { initTabs } from "@toloxia-beta/primitives/components/tabs";
+ * ```
+ *
+ * …or self-initialize on load:
+ *
+ * ```js
+ * import "@toloxia-beta/primitives/components/auto";
+ * ```
+ *
+ * Families whose browser-native markup already carries the behavior
+ * (`<details>`, `<dialog>`, `[popover]`, native controls) need no module
+ * here; see NATIVE-PATTERNS.md.
+ *
+ * @packageDocumentation
+ */
+
+import { initAccordions } from './accordion.ts';
+import { initCalendars } from './calendar.ts';
+import { initCarousels } from './carousel.ts';
+import { initComboboxes } from './combobox.ts';
+import { initContextMenus } from './context-menu.ts';
+import { initDatePickers } from './date-picker.ts';
+import { initFileFields } from './file-field.ts';
+import { initListboxes } from './listbox.ts';
+import { initMenus } from './menu.ts';
+import { initMenubars } from './menubar.ts';
+import { initNavigationMenus } from './navigation-menu.ts';
+import { initOtp } from './input-otp.ts';
+import { initResizables } from './resizable.ts';
+import { initSelects } from './select.ts';
+import { initSwitches } from './switch.ts';
+import { initTabs } from './tabs.ts';
+import { initToasters } from './toast.ts';
+import { initToggles } from './toggle.ts';
+import { initToggleGroups } from './toggle-group.ts';
+import { initToolbars } from './toolbar.ts';
+import { initTrees } from './tree.ts';
+
+export { createCalendar, renderMonth, type CalendarParts } from './calendar.ts';
+export { createToaster, type Toaster, type ToastInput } from './toast.ts';
+export { bindPanel, rovingSet, togglePanel, wirePopupAnchor, type RovingSet, type DataState } from './shared.ts';
+
+export {
+  initAccordions,
+  initCarousels,
+  initCalendars,
+  initComboboxes,
+  initContextMenus,
+  initDatePickers,
+  initFileFields,
+  initListboxes,
+  initMenus,
+  initMenubars,
+  initNavigationMenus,
+  initOtp,
+  initResizables,
+  initSelects,
+  initSwitches,
+  initTabs,
+  initToasters,
+  initToggles,
+  initToggleGroups,
+  initToolbars,
+  initTrees,
+};
+
+/**
+ * Wire every family once. Idempotent per element: already-bound parts are
+ * skipped, so calling again after injecting markup only binds the new nodes.
+ */
+export function initComponents(root: ParentNode = document): void {
+  initAccordions(root);
+  initCarousels(root);
+  initTabs(root);
+  initMenus(root);
+  initMenubars(root);
+  initNavigationMenus(root);
+  initContextMenus(root);
+  initListboxes(root);
+  initComboboxes(root);
+  initTrees(root);
+  initToasters(root);
+  initCalendars(root);
+  initDatePickers(root);
+  initOtp(root);
+  initToggles(root);
+  initToggleGroups(root);
+  initToolbars(root);
+  initSelects(root);
+  initResizables(root);
+  initSwitches(root);
+  initFileFields(root);
+}

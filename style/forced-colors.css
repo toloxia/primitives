@@ -1,0 +1,40 @@
+/*
+ * Forced-colors (Windows High Contrast) and increased-contrast support.
+ *
+ * In forced-colors mode the OS replaces our colors; the job here is to keep
+ * structure legible: force borders/rings to use system colors, add a system
+ * outline so focus survives, and give shadow-only surfaces a system border.
+ *
+ * These rules are intentionally *unlayered*. In the CSS cascade an unlayered
+ * author rule beats a layered one, so a forced-colors override wins over the
+ * `toloxia.*` component layer without `!important`.
+ */
+@media (forced-colors: active) {
+  [role="button"],
+  button,
+  .tx-button,
+  .tx-input,
+  .tx-select,
+  .tx-textarea {
+    border: var(--tx-border-width) solid ButtonText;
+  }
+
+  :focus-visible {
+    outline: var(--tx-focus-ring-width) solid Highlight;
+  }
+
+  /* Surfaces distinguished only by a shadow must gain a system border. */
+  .tx-popover,
+  .tx-dialog {
+    border: 1px solid CanvasText;
+  }
+}
+
+@supports (prefers-contrast: more) {
+  @media (prefers-contrast: more) {
+    :root {
+      --tx-border-width: 2px;
+      --tx-focus-ring-width: 3px;
+    }
+  }
+}

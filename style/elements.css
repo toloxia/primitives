@@ -1,0 +1,79 @@
+/*
+ * Structural display defaults for the `tlx-*` elements.
+ *
+ * An unknown element renders as an inline box, which breaks layout for any
+ * element with block children. These rules load with the stylesheet (before
+ * the script) and give every registry tag its structural display value, so
+ * markup lays out the same before and after the elements module binds it.
+ * The tag names are the authored ones exactly — kebab-case survives the HTML
+ * parser unchanged, so a selector here and the element in the DOM read the
+ * same.
+ *
+ * This is a FOUC/layout guard, not a design system: no colors, borders,
+ * shadows, radii, typography, spacing themes, or animations. Presentation
+ * belongs entirely to the consumer.
+ */
+@layer toloxia.base {
+  /* Native-control wrappers: the element is the styling surface around a
+     real control, so it boxes like a control. */
+  tlx-button,
+  tlx-input,
+  tlx-checkbox,
+  tlx-radio,
+  tlx-switch,
+  tlx-slider {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  /* Composites and panels: block structure, no layout opinions beyond
+     that. Row-arranging composites (toolbar, menubar, toggle group) stay
+     block here on purpose; the consumer decides the layout. */
+  tlx-accordion,
+  tlx-carousel,
+  tlx-calendar,
+  tlx-combobox,
+  tlx-date-picker,
+  tlx-file-field,
+  tlx-listbox,
+  tlx-menu,
+  tlx-navigation-menu,
+  tlx-otp,
+  tlx-option,
+  tlx-menu-item,
+  tlx-menu-checkbox-item,
+  tlx-menu-radio-item,
+  tlx-resizable,
+  tlx-tab-panel,
+  tlx-tabs,
+  tlx-toasts,
+  tlx-tree,
+  tlx-tree-group,
+  tlx-tree-item,
+  tlx-toggle-group,
+  tlx-radio-group,
+  tlx-toolbar,
+  tlx-menubar,
+  tlx-select {
+    display: block;
+  }
+
+  /* For the wrappers whose host is the styling surface, the control inside
+     is chromeless plumbing: strip its UA chrome and let it fill the host,
+     so a styled wrapper reads as one control and the keyboard focus ring
+     lands on the chrome the author drew instead of a content-sized sliver.
+     The intrinsic-size controls (checkbox, radio, switch, slider) are
+     excluded on purpose: there the control itself is the visual. */
+  tlx-button > button,
+  tlx-input > input {
+    appearance: none;
+    margin: 0;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    font: inherit;
+    color: inherit;
+    inline-size: 100%;
+    block-size: 100%;
+  }
+}

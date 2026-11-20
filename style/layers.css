@@ -1,0 +1,10 @@
+/*
+ * Cascade layer order for @toloxia-beta/primitives.
+ *
+ * Consumers import this file first so every primitive sheet lands in the
+ * right layer. Later layers win the cascade, which is what lets an app's own
+ * "utilities" layer override component defaults without "!important".
+ * The recommended import is the package style entry point, which loads this
+ * sheet before the rest.
+ */
+@layer toloxia.tokens, toloxia.base, toloxia.focus, toloxia.components, toloxia.motion, toloxia.utilities;

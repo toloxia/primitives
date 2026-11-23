@@ -198,6 +198,10 @@ export const TLX_REGISTRY: Record<string, TlxSpec> = {
 
   'tlx-toasts': { role: 'region' },
   'tlx-resize-handle': { role: 'separator' },
+  'tlx-pagination': { role: 'navigation' },
+  'tlx-breadcrumb': { role: 'navigation' },
+  'tlx-drawer': {},
+  'tlx-container': {},
 
   'tlx-carousel': { role: 'region' },
   'tlx-accordion': {},

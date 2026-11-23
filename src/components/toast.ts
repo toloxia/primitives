@@ -17,7 +17,10 @@
  *
  * Each toast is `[data-tlx-toast]` with `data-state="open"` until its timer
  * (5 s default; hover or focus inside pauses it) expires, then
- * `data-state="closed"` and removal after the CSS exit window. A
+ * `data-state="closed"` and removal after the CSS exit window. When more
+ * toasts are live than the region's `max` (5 by default), the oldest are
+ * not dismissed: they get `data-state="folded"` plus `aria-hidden="true"`
+ * and stay stacked until newer ones leave, then unfold. A
  * `[data-tlx-close]` button dismisses immediately. An optional `action`
  * renders as a button that closes the toast on click. A bound region also
  * relays `tlx:toast` CustomEvents fired on `document`, so markup-only code
@@ -110,8 +113,22 @@ export function createToaster(options: { region?: HTMLElement; max?: number } = 
   const existing = toasterByRegion.get(region);
   if (existing !== undefined) return existing;
 
+  // max is the number of EXPANDED cards: beyond it, older toasts fold
+  // (data-state="folded") instead of disappearing, so a burst of
+  // notifications reads as a stack that can drain, not as swallowed toasts.
   const max = options.max ?? 5;
   const stack: HTMLElement[] = [];
+
+  const applyStackStates = () => {
+    const firstVisible = Math.max(0, stack.length - max);
+    stack.forEach((toast, index) => {
+      if (toast.getAttribute('data-state') === 'closed') return;
+      const folded = index < firstVisible;
+      toast.setAttribute('data-state', folded ? 'folded' : 'open');
+      if (folded) toast.setAttribute('aria-hidden', 'true');
+      else toast.removeAttribute('aria-hidden');
+    });
+  };
 
   const dismiss = (toast: HTMLElement) => {
     const index = stack.indexOf(toast);
@@ -125,6 +142,7 @@ export function createToaster(options: { region?: HTMLElement; max?: number } = 
       if (gone) return;
       gone = true;
       toast.remove();
+      applyStackStates();
     };
     toast.addEventListener('transitionend', remove, { once: true });
     setTimeout(remove, 400);
@@ -133,12 +151,8 @@ export function createToaster(options: { region?: HTMLElement; max?: number } = 
   const show = (input: ToastInput): HTMLElement => {
     const toast = buildToast(input, dismiss);
     stack.push(toast);
-    while (stack.length > max) {
-      const oldest = stack[0];
-      if (oldest === undefined) break;
-      dismiss(oldest);
-    }
     region!.append(toast);
+    applyStackStates();
     announce(`${input.title}${input.description === undefined ? '' : `. ${input.description}`}`);
 
     const total = input.duration ?? DEFAULT_DURATION;

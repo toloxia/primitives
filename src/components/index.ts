@@ -35,10 +35,12 @@
  */
 
 import { initAccordions } from './accordion.ts';
+import { initBreadcrumbs } from './breadcrumb.ts';
 import { initCalendars } from './calendar.ts';
 import { initCarousels } from './carousel.ts';
 import { initComboboxes } from './combobox.ts';
 import { initContextMenus } from './context-menu.ts';
+import { initDrawers } from './drawer.ts';
 import { initDatePickers } from './date-picker.ts';
 import { initFileFields } from './file-field.ts';
 import { initListboxes } from './listbox.ts';
@@ -46,6 +48,7 @@ import { initMenus } from './menu.ts';
 import { initMenubars } from './menubar.ts';
 import { initNavigationMenus } from './navigation-menu.ts';
 import { initOtp } from './input-otp.ts';
+import { initPaginations } from './pagination.ts';
 import { initResizables } from './resizable.ts';
 import { initSelects } from './select.ts';
 import { initSwitches } from './switch.ts';
@@ -58,21 +61,25 @@ import { initTrees } from './tree.ts';
 
 export { createCalendar, renderMonth, type CalendarParts } from './calendar.ts';
 export { createToaster, type Toaster, type ToastInput } from './toast.ts';
+export { pageWindow } from './pagination.ts';
 export { bindPanel, rovingSet, togglePanel, wirePopupAnchor, type RovingSet, type DataState } from './shared.ts';
 
 export {
   initAccordions,
+  initBreadcrumbs,
   initCarousels,
   initCalendars,
   initComboboxes,
   initContextMenus,
   initDatePickers,
+  initDrawers,
   initFileFields,
   initListboxes,
   initMenus,
   initMenubars,
   initNavigationMenus,
   initOtp,
+  initPaginations,
   initResizables,
   initSelects,
   initSwitches,
@@ -90,12 +97,14 @@ export {
  */
 export function initComponents(root: ParentNode = document): void {
   initAccordions(root);
+  initBreadcrumbs(root);
   initCarousels(root);
   initTabs(root);
   initMenus(root);
   initMenubars(root);
   initNavigationMenus(root);
   initContextMenus(root);
+  initDrawers(root);
   initListboxes(root);
   initComboboxes(root);
   initTrees(root);
@@ -103,6 +112,7 @@ export function initComponents(root: ParentNode = document): void {
   initCalendars(root);
   initDatePickers(root);
   initOtp(root);
+  initPaginations(root);
   initToggles(root);
   initToggleGroups(root);
   initToolbars(root);

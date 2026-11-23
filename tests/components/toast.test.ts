@@ -34,7 +34,7 @@ describe('toast', () => {
     expect(toast.getAttribute('data-state')).toBe('closed');
   });
 
-  it('caps the stack at max, dismissing the oldest first', () => {
+  it('folds the oldest beyond max instead of dismissing them', () => {
     document.body.innerHTML = '';
     const { show, region } = createToaster({ max: 2, duration: undefined });
 
@@ -42,10 +42,26 @@ describe('toast', () => {
     show({ title: 'Two', duration: Infinity });
     show({ title: 'Three', duration: Infinity });
 
-    const titles = Array.from(
-      region.querySelectorAll<HTMLElement>('[data-tlx-toast]:not([data-state="closed"]) [data-tlx-toast-title]'),
-    ).map((node) => node.textContent);
-    expect(titles).toEqual(['Two', 'Three']);
+    const states = Array.from(
+      region.querySelectorAll<HTMLElement>('[data-tlx-toast]'),
+    ).map((node) => `${node.querySelector('[data-tlx-toast-title]')!.textContent}:${node.getAttribute('data-state')}`);
+    // One folded under the two newest, still in the DOM and hidden from AT.
+    expect(states).toEqual(['One:folded', 'Two:open', 'Three:open']);
+    expect(region.querySelector<HTMLElement>('[data-tlx-toast]')!.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('promotes a folded toast back to open when a newer one leaves', () => {
+    document.body.innerHTML = '';
+    const { show, region } = createToaster({ max: 2, duration: undefined });
+
+    const one = show({ title: 'One', duration: Infinity });
+    show({ title: 'Two', duration: Infinity });
+    show({ title: 'Three', duration: Infinity });
+    one.querySelector<HTMLElement>('[data-tlx-close]')!.click();
+
+    const two = region.querySelectorAll<HTMLElement>('[data-tlx-toast]')[1]!;
+    expect(two.getAttribute('data-state')).toBe('open');
+    expect(two.hasAttribute('aria-hidden')).toBe(false);
   });
 
   it('renders an action button that fires and dismisses', () => {

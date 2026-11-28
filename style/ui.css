@@ -44,6 +44,142 @@
     padding-inline: var(--tlx-container-gutter, 16px);
   }
 
+  tlx-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    block-size: 24px;
+    padding: 0 10px;
+    border-radius: 999px;
+    background: var(--tx-surface-muted);
+    color: var(--tx-text);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  tlx-badge::before {
+    content: '';
+    inline-size: 8px;
+    block-size: 8px;
+    border-radius: 999px;
+    background: var(--tx-accent);
+  }
+
+  tlx-badge[data-tone='accent'] { background: color-mix(in srgb, var(--tx-accent) 14%, transparent); color: var(--tx-accent); }
+  tlx-badge[data-tone='danger'] { background: color-mix(in srgb, var(--tx-danger) 14%, transparent); color: var(--tx-danger); }
+  tlx-badge[data-tone='muted'] { color: var(--tx-text-muted); }
+  tlx-badge[data-tone='muted']::before { background: var(--tx-text-muted); }
+
+  tlx-card {
+    display: block;
+    box-sizing: border-box;
+    padding: 20px;
+    border: var(--tx-border-width) solid var(--tx-border);
+    border-radius: var(--tx-radius-lg);
+    background: var(--tx-surface);
+    color: var(--tx-text);
+    box-shadow: var(--tx-shadow-popover);
+  }
+
+  /* Skeleton: the loading placeholder. Shape by attribute, animate with a
+     single background-position sweep (no layout work), freeze on
+     reduced-motion. */
+  tlx-skeleton {
+    display: block;
+    block-size: 14px;
+    border-radius: var(--tx-radius-sm);
+    background: linear-gradient(100deg,
+      var(--tx-surface-muted) 40%,
+      color-mix(in srgb, var(--tx-text-muted) 14%, var(--tx-surface-muted)) 50%,
+      var(--tx-surface-muted) 60%);
+    background-size: 200% 100%;
+    animation: tlx-ui-skeleton 1.4s ease-in-out infinite;
+  }
+
+  tlx-skeleton[data-shape='circle'] { inline-size: 40px; block-size: 40px; border-radius: 999px; }
+  tlx-skeleton[data-shape='block'] { inline-size: 100%; block-size: 80px; border-radius: var(--tx-radius-md); }
+  tlx-skeleton[data-shape='line'] { inline-size: var(--tlx-skeleton-width, 60%); }
+
+  @keyframes tlx-ui-skeleton {
+    from { background-position: 200% 0; }
+    to { background-position: -200% 0; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    tlx-skeleton { animation: none; }
+  }
+
+  /* App bar: the sticky top chrome. Height via --tlx-app-bar-height. */
+  tlx-app-bar {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    block-size: var(--tlx-app-bar-height, 56px);
+    padding-inline: 16px;
+    border-block-end: var(--tx-border-width) solid var(--tx-border);
+    background: color-mix(in srgb, var(--tx-surface) 92%, transparent);
+    backdrop-filter: blur(8px);
+    color: var(--tx-text);
+    font-size: 14px;
+  }
+
+  tlx-app-bar [data-tlx-app-bar-title] {
+    font-weight: 600;
+    margin-inline-end: auto;
+  }
+
+  /* Avatar: image or initials fallback, sized by --tlx-avatar-size. */
+  tlx-avatar {
+    display: inline-grid;
+    place-items: center;
+    inline-size: var(--tlx-avatar-size, 40px);
+    block-size: var(--tlx-avatar-size, 40px);
+    border-radius: 999px;
+    background: var(--tx-surface-muted);
+    color: var(--tx-text-muted);
+    font-size: calc(var(--tlx-avatar-size, 40px) * 0.38);
+    font-weight: 600;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  tlx-avatar > img { inline-size: 100%; block-size: 100%; object-fit: cover; }
+
+  /* Divider: a 1px rule; vertical rotates the writing axis. */
+  tlx-divider {
+    display: block;
+    border: 0;
+    border-block-start: var(--tx-border-width) solid var(--tx-border);
+    margin-block: 8px;
+    align-self: stretch;
+  }
+
+  tlx-divider[data-orientation='vertical'] {
+    border-block-start: 0;
+    border-inline-start: var(--tx-border-width) solid var(--tx-border);
+    margin-block: 0;
+    margin-inline: 8px;
+    align-self: stretch;
+  }
+
+  /* Stack: vertical rhythm by default; data-direction flips the axis. */
+  tlx-stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--tlx-stack-gap, 12px);
+    align-items: flex-start;
+  }
+
+  tlx-stack[data-direction='row'] {
+    flex-direction: row;
+    align-items: center;
+  }
+
   /* ── Wrappers: the control paints, the host stays layout ────────────── */
   tlx-button {
     display: inline-flex;

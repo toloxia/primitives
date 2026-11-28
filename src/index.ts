@@ -125,6 +125,7 @@ export type { Toaster, ToastInput } from './components/toast.ts';
 export { initToggles } from './components/toggle.ts';
 export { initToggleGroups } from './components/toggle-group.ts';
 export { initToolbars } from './components/toolbar.ts';
+export { initTooltips } from './components/tooltip.ts';
 export { initTrees } from './components/tree.ts';
 export { setup } from './setup.ts';
 export type { TlxSetupOptions } from './setup.ts';

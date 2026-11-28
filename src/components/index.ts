@@ -57,6 +57,7 @@ import { initToasters } from './toast.ts';
 import { initToggles } from './toggle.ts';
 import { initToggleGroups } from './toggle-group.ts';
 import { initToolbars } from './toolbar.ts';
+import { initTooltips } from './tooltip.ts';
 import { initTrees } from './tree.ts';
 
 export { createCalendar, renderMonth, type CalendarParts } from './calendar.ts';
@@ -88,6 +89,7 @@ export {
   initToggles,
   initToggleGroups,
   initToolbars,
+  initTooltips,
   initTrees,
 };
 
@@ -116,6 +118,7 @@ export function initComponents(root: ParentNode = document): void {
   initToggles(root);
   initToggleGroups(root);
   initToolbars(root);
+  initTooltips(root);
   initSelects(root);
   initResizables(root);
   initSwitches(root);

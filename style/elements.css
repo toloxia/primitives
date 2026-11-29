@@ -77,3 +77,15 @@
     block-size: 100%;
   }
 }
+
+/* Popup placement fallback: bindPanel stamps data-tlx-placed when nothing
+   has placed the panel; this rule lands it under its wired anchor's left
+   edge. Any authored rule outranks it (single attribute specificity). */
+[data-tlx-placed='true'] {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  top: calc(anchor(bottom) + 6px);
+  left: anchor(left);
+  position-try-fallbacks: flip-block, flip-inline;
+}

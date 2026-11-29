@@ -97,6 +97,18 @@ export function wirePopupAnchor(trigger: HTMLElement, panel: HTMLElement): void 
   if (!wired(getComputedStyle(panel).getPropertyValue('position-anchor'))) {
     panel.style.setProperty('position-anchor', name);
   }
+  // Placement fallback: with the anchor pair wired but no authored
+  // top/left, a popover parks in its default spot. The module only stamps
+  // data-tlx-placed; the shipped stylesheet rule (style/elements.css and
+  // the default UI) turns that hook into anchor() placement under the
+  // trigger's left edge. An attribute + RULE, never inline styles: any
+  // authored placement rule outranks it, so nothing the consumer writes
+  // is overridden.
+  // Always stamped: computed top/left on a display:none popover are
+  // engine-dependent ('auto', '', or resolved zeros), so guessing "unplaced"
+  // misfires. The shipped rule is a single-attribute selector that ANY
+  // authored rule outranks, so stamping is always safe.
+  panel.setAttribute('data-tlx-placed', 'true');
 }
 
 export function bindPanel(

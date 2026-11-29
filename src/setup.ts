@@ -9,8 +9,6 @@
  *     theme: "dark",            // "light" | "dark" | "auto" (default)
  *     position: "bottom-right", // toast viewport corner
  *     autoInit: false,          // bind markup yourself (default: bind on load)
- *     ui: "default",            // "raw" (default) | "default": link the
- *                               // optional house stylesheet for instant UI
  *   });
  * </script>
  * ```
@@ -40,15 +38,6 @@ export interface TlxSetupOptions {
   position?: 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left';
   /** Bind declarative markup on load (default true). */
   autoInit?: boolean;
-  /**
-   * Which surface ships: `raw` (default) is the unstyled product — every
-   * behavior, zero paint, yours to style. `default` additionally links
-   * the optional house stylesheet (`style/ui.css`), which dresses every
-   * tlx-* element with the tokens and designs from the docs previews so
-   * prototyping starts instantly; any rule in it is ordinary CSS and can
-   * be overridden or replaced without touching behavior.
-   */
-  ui?: 'raw' | 'default';
 }
 
 const THEME_SCHEMES: Record<string, string> = {
@@ -111,22 +100,4 @@ export function setup(options: TlxSetupOptions = {}): void {
     root.setAttribute('data-tlx-no-autoinit', '');
   }
 
-  if (options.ui === 'default') {
-    const linkId = 'tlx-default-ui';
-    if (document.getElementById(linkId) === null) {
-      try {
-        // Resolves against this module's URL, so the CDN, a bundler, and a
-        // local /style folder all find their own copy. Failure leaves the
-        // document untouched: importing the stylesheet by hand still works.
-        const href = new URL('../style/ui.css', import.meta.url).href;
-        const link = document.createElement('link');
-        link.id = linkId;
-        link.rel = 'stylesheet';
-        link.href = href;
-        document.head.append(link);
-      } catch {
-        /* not a module context: link the stylesheet yourself */
-      }
-    }
-  }
 }

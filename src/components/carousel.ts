@@ -148,6 +148,13 @@ function bindCarousel(carousel: HTMLElement): void {
       dot.addEventListener('click', () => goTo(carousel, slides, i));
       indicators.append(dot);
     });
+  } else if (indicators !== null) {
+    // Already-populated indicators (a rebound subtree or reconnected clone):
+    // the buttons exist, their listeners do not. Re-attach by data-index.
+    for (const dot of Array.from(indicators.querySelectorAll<HTMLElement>('[data-index]'))) {
+      const index = Number(dot.getAttribute('data-index'));
+      dot.addEventListener('click', () => goTo(carousel, slides, index));
+    }
   }
 
   carousel.addEventListener('keydown', (event) => {

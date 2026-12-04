@@ -29,7 +29,7 @@
  * dispatches a bubbling `tlx:change` with the value.
  */
 
-import { bindPanel, isHidden, panelOpen, rovingSet, togglePanel, typeahead } from './shared.ts';
+import { bindPanel, bindTriggerToggle, isHidden, panelOpen, rovingSet, togglePanel, typeahead } from './shared.ts';
 
 function options(select: HTMLElement): HTMLElement[] {
   return Array.from(select.querySelectorAll<HTMLElement>('[role="option"]')).filter(
@@ -52,47 +52,59 @@ function initSelects(root: ParentNode = document): void {
 function bindSelect(select: HTMLElement): void {
   const name = select.getAttribute('name');
 
-  // ── Trigger ─────────────────────────────────────────────────────────────
-  const trigger = document.createElement('button');
-  trigger.type = 'button';
-  trigger.setAttribute('data-tlx-select-trigger', '');
-  trigger.setAttribute('aria-haspopup', 'listbox');
-  trigger.setAttribute('aria-expanded', 'false');
-  if (select.id !== '') trigger.setAttribute('aria-labelledby', select.id);
-  else if (select.hasAttribute('aria-label')) trigger.setAttribute('aria-label', select.getAttribute('aria-label')!);
+  // Already-built hosts (a rebound subtree, a reconnected clone) keep their
+  // parts; only the listeners are gone, and those are re-attached below.
+  let trigger = select.querySelector<HTMLButtonElement>('[data-tlx-select-trigger]');
+  let panel = select.querySelector<HTMLElement>('[data-tlx-select-panel]');
+  let listbox = panel?.querySelector<HTMLElement>('[role="listbox"]') ?? null;
+  let mirror = name !== null ? select.querySelector<HTMLSelectElement>('select[hidden]') : null;
 
-  // ── Panel + listbox; the authored options move inside ───────────────────
-  const panel = document.createElement('div');
-  panel.setAttribute('popover', '');
-  panel.setAttribute('data-tlx-select-panel', '');
-  const listbox = document.createElement('div');
-  listbox.setAttribute('role', 'listbox');
-  if (select.hasAttribute('aria-label')) listbox.setAttribute('aria-label', select.getAttribute('aria-label')!);
-  panel.appendChild(listbox);
-  for (const option of Array.from(select.querySelectorAll('tlx-option'))) {
-    option.setAttribute('role', 'option');
-    option.setAttribute('tabindex', '-1');
-    listbox.appendChild(option);
-  }
+  if (trigger === null || panel === null || listbox === null) {
+    // ── Trigger ───────────────────────────────────────────────────────────
+    trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.setAttribute('data-tlx-select-trigger', '');
+    trigger.setAttribute('aria-haspopup', 'listbox');
+    trigger.setAttribute('aria-expanded', 'false');
+    if (select.id !== '') trigger.setAttribute('aria-labelledby', select.id);
+    else if (select.hasAttribute('aria-label')) trigger.setAttribute('aria-label', select.getAttribute('aria-label')!);
 
-  // ── Hidden native mirror for form participation ─────────────────────────
-  let mirror: HTMLSelectElement | undefined;
-  if (name !== null) {
-    mirror = document.createElement('select');
-    // `hidden` (not a style): the mirror must stay form-associated and keep
-    // contributing to FormData, which display:none alone also allows, but
-    // the attribute is structural CSS-free hiding that needs no stylesheet.
-    mirror.setAttribute('hidden', '');
-    mirror.setAttribute('aria-hidden', 'true');
-    mirror.tabIndex = -1;
-    mirror.name = name;
-    for (const option of listbox.querySelectorAll<HTMLElement>('tlx-option')) {
-      const native = document.createElement('option');
-      native.value = option.getAttribute('value') ?? labelOf(option);
-      native.textContent = labelOf(option);
-      if (option.getAttribute('aria-disabled') === 'true') native.disabled = true;
-      mirror.appendChild(native);
+    // ── Panel + listbox; the authored options move inside ─────────────────
+    panel = document.createElement('div');
+    panel.setAttribute('popover', '');
+    panel.setAttribute('data-tlx-select-panel', '');
+    listbox = document.createElement('div');
+    listbox.setAttribute('role', 'listbox');
+    if (select.hasAttribute('aria-label')) listbox.setAttribute('aria-label', select.getAttribute('aria-label')!);
+    panel.appendChild(listbox);
+    for (const option of Array.from(select.querySelectorAll('tlx-option'))) {
+      option.setAttribute('role', 'option');
+      option.setAttribute('tabindex', '-1');
+      listbox.appendChild(option);
     }
+
+    // ── Hidden native mirror for form participation ───────────────────────
+    if (name !== null && mirror === null) {
+      mirror = document.createElement('select');
+      // `hidden` (not a style): the mirror must stay form-associated and keep
+      // contributing to FormData, which display:none alone also allows, but
+      // the attribute is structural CSS-free hiding that needs no stylesheet.
+      mirror.setAttribute('hidden', '');
+      mirror.setAttribute('aria-hidden', 'true');
+      mirror.tabIndex = -1;
+      mirror.name = name;
+      for (const option of listbox.querySelectorAll<HTMLElement>('tlx-option')) {
+        const native = document.createElement('option');
+        native.value = option.getAttribute('value') ?? labelOf(option);
+        native.textContent = labelOf(option);
+        if (option.getAttribute('aria-disabled') === 'true') native.disabled = true;
+        mirror.appendChild(native);
+      }
+    }
+
+    select.insertBefore(trigger, select.firstChild);
+    select.appendChild(panel);
+    if (mirror !== null) select.appendChild(mirror);
   }
 
   // Initial selection: the author's `data-value`, else an authored
@@ -109,11 +121,7 @@ function bindSelect(select: HTMLElement): void {
     enabled[0];
   if (authored === undefined) return; // nothing selectable; stay inert
   const initial = labelOf(authored);
-  if (mirror !== undefined) mirror.value = authored.getAttribute('value') ?? initial;
-
-  select.insertBefore(trigger, select.firstChild);
-  select.appendChild(panel);
-  if (mirror !== undefined) select.appendChild(mirror);
+  if (mirror !== null && mirror !== undefined) mirror.value = authored.getAttribute('value') ?? initial;
 
   const set = rovingSet(listbox, '[role="option"]');
   const nextOption = typeahead(() => options(listbox), () => set.active());
@@ -125,7 +133,7 @@ function bindSelect(select: HTMLElement): void {
     const value = option.getAttribute('value') ?? labelOf(option);
     trigger.textContent = labelOf(option);
     select.dataset.value = value;
-    if (mirror !== undefined) mirror.value = value;
+    if (mirror !== null && mirror !== undefined) mirror.value = value;
     select.dispatchEvent(new CustomEvent('tlx:change', { bubbles: true, detail: { value } }));
   };
 
@@ -151,7 +159,7 @@ function bindSelect(select: HTMLElement): void {
     select.dataset.state = panelOpen(panel) ? 'open' : 'closed';
   });
 
-  trigger.addEventListener('click', () => togglePanel(panel, !panelOpen(panel)));
+  bindTriggerToggle(trigger, panel);
   trigger.addEventListener('keydown', (event) => {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();

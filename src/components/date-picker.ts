@@ -20,7 +20,7 @@
  * ISO value on both paths.
  */
 
-import { bindPanel, panelOpen, togglePanel } from './shared.ts';
+import { bindPanel, bindTriggerToggle, panelOpen, togglePanel } from './shared.ts';
 import { createCalendar, renderMonth, type CalendarParts } from './calendar.ts';
 import { compareCalendarDates, parseISODate, toISODate, type CalendarDate } from '../date/date-math.ts';
 
@@ -94,8 +94,8 @@ function initDatePickers(root: ParentNode = document): void {
     // opens the panel from script and leaves focus in the field.
     input.addEventListener('click', () => {
       focusGridOnOpen = false;
-      togglePanel(panel, true);
     });
+    bindTriggerToggle(input, panel);
     input.addEventListener('keydown', (event) => {
       if (event.key !== 'ArrowDown') return;
       event.preventDefault();

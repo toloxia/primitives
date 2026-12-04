@@ -58,6 +58,29 @@
     display: block;
   }
 
+  /* A composite that doubles as a popover must stay hidden until opened.
+     Any author display rule (even layered) outranks the UA sheet's
+     [popover]:not(:popover-open) { display: none }, so without this the
+     block default above pins every authored panel open. Restoring the UA
+     behavior at author level keeps popups closed until shown. */
+  tlx-menu[popover]:not(:popover-open),
+  tlx-listbox[popover]:not(:popover-open),
+  tlx-navigation-menu [popover]:not(:popover-open) {
+    display: none;
+  }
+
+  /* The same author-beats-UA trap for [hidden]: the block defaults above
+     would show collapsed tree groups and inactive tab panels. The hidden
+     attribute always wins on structural tags. */
+  tlx-tree-group[hidden],
+  tlx-tree-group [hidden],
+  tlx-tab-panel[hidden],
+  tlx-tab-panel [hidden],
+  [data-tlx-tree-group][hidden],
+  [data-panel][hidden] {
+    display: none;
+  }
+
   /* For the wrappers whose host is the styling surface, the control inside
      is chromeless plumbing: strip its UA chrome and let it fill the host,
      so a styled wrapper reads as one control and the keyboard focus ring

@@ -145,6 +145,42 @@ export function togglePanel(panel: HTMLElement, open: boolean): void {
 }
 
 /**
+ * Trigger toggle for module-driven [popover] panels — triggers with no
+ * `popovertarget` attribute, so the browser never learns they invoked the
+ * panel.
+ *
+ * A real click on the trigger while the panel is open light-dismisses the
+ * panel between pointerdown and click (the `toggle` event itself fires
+ * even later), so by click time the panel reads closed and a naive toggle
+ * would re-open it — the panel could never be closed from its own
+ * trigger. The open state sampled at pointerdown guards that: if the
+ * press started on an open panel that is now closed, this click is the
+ * tail of the dismissing gesture and keeps the panel closed. Synthetic
+ * clicks (tests, AT) skip pointerdown and toggle normally.
+ */
+export function bindTriggerToggle(
+  trigger: HTMLElement,
+  panel: HTMLElement,
+  canOpen: () => boolean = () => true,
+): void {
+  let pressedWhileOpen = false;
+  trigger.addEventListener('pointerdown', () => {
+    pressedWhileOpen = panelOpen(panel);
+  });
+  trigger.addEventListener('click', () => {
+    if (panelOpen(panel)) {
+      togglePanel(panel, false);
+      return;
+    }
+    if (pressedWhileOpen) {
+      pressedWhileOpen = false;
+      return;
+    }
+    if (canOpen()) togglePanel(panel, true);
+  });
+}
+
+/**
  * Roving tabindex: exactly one item in the set is a tab stop.
  *
  * `active` receives `tabindex="0"`; every other item gets `tabindex="-1"`.

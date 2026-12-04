@@ -23,7 +23,7 @@
  * `tlx:change` with the option's `data-value`.
  */
 
-import { bindPanel, panelOpen, togglePanel } from './shared.ts';
+import { bindPanel, bindTriggerToggle, panelOpen, togglePanel } from './shared.ts';
 
 interface Parts {
   input: HTMLInputElement;
@@ -124,11 +124,7 @@ function bindCombobox(root: HTMLElement): void {
   // Clicking the field opens the picker (a combobox that only opens by
   // typing fails the "browse the options" job); popovertarget is button-only
   // in HTML, so the open is script-side. An empty list has nothing to pick.
-  parts.input.addEventListener('click', () => {
-    if (visibleOptions(parts).length > 0) {
-      togglePanel(parts.listbox, true);
-    }
-  });
+  bindTriggerToggle(parts.input, parts.listbox, () => visibleOptions(parts).length > 0);
 
   parts.input.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {

@@ -39,7 +39,12 @@ export function pageWindow(page: number, total: number, siblings: number): Array
   const out: Array<number | 'ellipsis'> = [];
   let previous = 0;
   for (const value of pages) {
-    if (previous !== 0 && value - previous > 1) out.push('ellipsis');
+    if (previous !== 0 && value - previous > 1) {
+      // A one-page gap is cheaper to show than to ellipsize: "3 4 5" beats
+      // "3 ... 5", and small totals never collapse.
+      if (value - previous > 2) out.push('ellipsis');
+      else out.push(previous + 1);
+    }
     out.push(value);
     previous = value;
   }

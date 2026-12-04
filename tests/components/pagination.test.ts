@@ -88,7 +88,8 @@ describe('pagination', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(host.querySelector('[aria-current="page"]')!.textContent).toBe('9');
     const pages = [...host.querySelectorAll('[data-tlx-pagination-page]')].map((b) => b.textContent);
-    expect(pages).toEqual(['1', '8', '9', '10', '12']);
+    // A one-page gap renders the page, never an ellipsis.
+    expect(pages).toEqual(['1', '8', '9', '10', '11', '12']);
   });
 
   it('is idempotent: re-binding does not duplicate handlers', () => {
@@ -102,6 +103,8 @@ describe('pagination', () => {
 
     host.querySelector<HTMLElement>('[data-tlx-pagination-page="6"]')!.click();
     expect(host.dataset.page).toBe('6');
-    expect(host.querySelectorAll('[data-tlx-pagination-page]').length).toBe(5);
+    // Page 6 of 9: the trailing gap is a single page (8), so it renders
+    // instead of ellipsizing: 1 ... 5 6 7 8 9 = six page buttons.
+    expect(host.querySelectorAll('[data-tlx-pagination-page]').length).toBe(6);
   });
 });

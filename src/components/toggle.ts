@@ -16,6 +16,9 @@
 function initToggles(root: ParentNode = document): void {
   for (const button of root.querySelectorAll<HTMLElement>('[data-tlx-toggle]')) {
     if (button.dataset.tlxToggleBound === 'true') continue;
+    // A toggle-group owns its members' semantics (single vs multiple,
+    // allow-none); binding here too would double-flip each click.
+    if (button.closest('tlx-toggle-group, [data-tlx-toggle-group]') !== null) continue;
     button.dataset.tlxToggleBound = 'true';
     if (button.getAttribute('aria-pressed') === null) {
       button.setAttribute('aria-pressed', 'false');

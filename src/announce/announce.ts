@@ -1,29 +1,6 @@
 import { canUseDOM } from '@primitives/internal/env';
-
-/**
- * Announcement politeness: `'polite'` waits for the current utterance to
- * finish; `'assertive'` interrupts it (reserved for errors and time-critical
- * messages).
- */
-export type AnnouncePoliteness = 'polite' | 'assertive';
-
-/**
- * Options for {@link announce}.
- */
-export interface AnnounceOptions {
-  /**
-   * Whether the announcement interrupts the current utterance. Defaults to
-   * `'polite'`.
-   */
-  politeness?: AnnouncePoliteness;
-
-  /**
-   * How long the message stays in the region before it is cleared, so a
-   * later identical message is still a change worth announcing. Defaults to
-   * 5000 ms.
-   */
-  timeout?: number;
-}
+import type { AnnounceOptions } from '../interfaces/announce/announce.ts';
+import type { AnnouncePoliteness } from '../types/announce/announce.ts';
 
 interface AnnouncerRegion {
   element: HTMLDivElement;
@@ -124,3 +101,6 @@ export function __resetAnnouncerForTests(): void {
     }
   }
 }
+
+export type { AnnounceOptions } from '../interfaces/announce/announce.ts';
+export type { AnnouncePoliteness } from '../types/announce/announce.ts';

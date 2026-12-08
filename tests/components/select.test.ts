@@ -16,6 +16,7 @@ function fixture(markup = ''): HTMLElement {
 }
 
 function openPanel(panel: HTMLElement): void {
+  panel.style.display = 'block';
   Object.defineProperty(panel, 'matches', { value: () => true, configurable: true });
   panel.dispatchEvent(new Event('toggle', { bubbles: true }));
 }
@@ -27,6 +28,28 @@ function press(element: HTMLElement, key: string): void {
 describe('tlx-select', () => {
   afterEach(() => {
     document.body.innerHTML = '';
+  });
+
+  it('does not emit a change during initial binding', () => {
+    const select = fixture();
+    let changes = 0;
+    select.addEventListener('tlx:change', () => changes++);
+    initSelects();
+    expect(changes).toBe(0);
+  });
+
+  it('disables the trigger and form mirror when the host is disabled', async () => {
+    const select = fixture('disabled');
+    initSelects();
+    const trigger = select.querySelector<HTMLButtonElement>('[data-tlx-select-trigger]')!;
+    const mirror = select.querySelector<HTMLSelectElement>('select')!;
+    expect(trigger.disabled).toBe(true);
+    expect(mirror.disabled).toBe(true);
+    expect(new FormData(document.querySelector('form')!).has('size')).toBe(false);
+    select.removeAttribute('disabled');
+    await Promise.resolve();
+    expect(trigger.disabled).toBe(false);
+    expect(mirror.disabled).toBe(false);
   });
 
   it('builds trigger, popover listbox, and hidden mirror from authored options', () => {
@@ -46,6 +69,14 @@ describe('tlx-select', () => {
     expect(mirror.name).toBe('size');
     expect(mirror.value).toBe('m');
     expect(mirror.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('preserves the authored accessible name when the host has an id', () => {
+    const select = fixture('id="size-picker"');
+    initSelects();
+    const trigger = select.querySelector<HTMLButtonElement>('[data-tlx-select-trigger]')!;
+    expect(trigger.getAttribute('aria-label')).toBe('Size');
+    expect(trigger.hasAttribute('aria-labelledby')).toBe(false);
   });
 
   it('defaults to the first enabled option when nothing is authored', () => {
@@ -114,6 +145,16 @@ describe('tlx-select', () => {
     expect(document.activeElement?.getAttribute('value')).toBe('s');
   });
 
+  it('updates the tab stop when typeahead moves focus', () => {
+    const select = fixture();
+    initSelects();
+    const panel = select.querySelector<HTMLElement>('[data-tlx-select-panel]')!;
+    openPanel(panel);
+    press(panel.querySelector('[role="listbox"]') as HTMLElement, 's');
+    expect(select.querySelector('tlx-option[value="s"]')?.getAttribute('tabindex')).toBe('0');
+    expect(select.querySelector('tlx-option[value="m"]')?.getAttribute('tabindex')).toBe('-1');
+  });
+
   it('selects with Enter, updates everything, and returns focus to the trigger', () => {
     const select = fixture();
     initSelects();
@@ -161,20 +202,66 @@ describe('tlx-select', () => {
     expect(data.get('size')).toBe('m');
   });
 
+  it('initializes a select passed as the root', () => {
+    const select = fixture();
+    initSelects(select);
+    expect(select.querySelector<HTMLSelectElement>('select')?.value).toBe('m');
+  });
+
+  it('keeps the current selection when a reset is cancelled', async () => {
+    const select = fixture();
+    initSelects();
+    select.querySelector<HTMLElement>('tlx-option[value="s"]')!.click();
+    const form = document.querySelector('form')!;
+    form.addEventListener('reset', (event) => event.preventDefault());
+    form.reset();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(select.dataset.value).toBe('s');
+  });
+
   it('restores the mirror default on form reset', async () => {
     const select = fixture();
     initSelects();
 
     const form = document.querySelector('form')!;
-    const mirror = select.querySelector('select')!;
     select.querySelector<HTMLElement>('tlx-option[value="s"]')!.click();
     expect(select.dataset.value).toBe('s');
 
-    // A real reset restores defaults, then our sync re-reads the mirror.
-    mirror.value = 'm';
-    form.dispatchEvent(new Event('reset', { bubbles: true }));
+    form.reset();
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(select.dataset.value).toBe('m');
   });
 });
+
+  it('resets an unnamed select to its authored value', async () => {
+    const select = fixture();
+    select.removeAttribute('name');
+    initSelects();
+    select.querySelector<HTMLElement>('tlx-option[value="s"]')!.click();
+    document.querySelector('form')!.reset();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(select.dataset.value).toBe('m');
+  });
+
+  it('ignores a hidden option when clicked', () => {
+    const select = fixture();
+    select.querySelector('tlx-option[value="s"]')!.setAttribute('hidden', '');
+    initSelects();
+    select.querySelector<HTMLElement>('tlx-option[value="s"]')!.click();
+    expect(select.dataset.value).toBe('m');
+  });
+
+  it('keeps the selected option as the tab stop after selection and reset', async () => {
+    const select = fixture();
+    initSelects();
+    const small = select.querySelector<HTMLElement>('tlx-option[value="s"]')!;
+    const medium = select.querySelector<HTMLElement>('tlx-option[value="m"]')!;
+    small.click();
+    expect(small.getAttribute('tabindex')).toBe('0');
+    expect(medium.getAttribute('tabindex')).toBe('-1');
+    document.querySelector('form')!.reset();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(medium.getAttribute('tabindex')).toBe('0');
+    expect(small.getAttribute('tabindex')).toBe('-1');
+  });

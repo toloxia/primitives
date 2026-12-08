@@ -1,14 +1,5 @@
-/**
- * Shared machinery for the unstyled component behaviors.
- *
- * The contract across every component: ARIA attributes carry state
- * (`aria-expanded`, `aria-selected`, `aria-checked`, `aria-disabled`),
- * `data-state="open|closed"` marks poppable parts (the same vocabulary
- * `@toloxia-beta/primitives-react` prints), and nothing here ships styles.
- */
-
-/** The open/closed marker every poppable part exposes. */
-export type DataState = 'open' | 'closed';
+import type { RovingSet } from '../interfaces/components/shared.ts';
+import type { DataState } from '../types/components/shared.ts';
 
 /** True only when an ARIA state attribute is explicitly affirming. */
 function isTrue(element: Element, attribute: string): boolean {
@@ -84,8 +75,7 @@ export function wirePopupAnchor(trigger: HTMLElement, panel: HTMLElement): void 
   // host is the painted chrome. Anchor to the host so a panel aligns with
   // the visual control edge rather than the control's content box, which
   // host padding shifts inward.
-  const anchorTrigger =
-    trigger.closest<HTMLElement>('tlx-button, tlx-input') ?? trigger;
+  const anchorTrigger = trigger.closest<HTMLElement>('tlx-button, tlx-input') ?? trigger;
   const base = panel.id !== '' ? panel.id : `anon-${++anchorCounter}`;
   const name = `--tlx-panel-${base.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
   // Unwired states: empty (test DOMs), `none` (anchor-name's initial),
@@ -167,8 +157,12 @@ export function bindTriggerToggle(
   trigger.addEventListener('pointerdown', () => {
     pressedWhileOpen = panelOpen(panel);
   });
+  trigger.addEventListener('pointercancel', () => {
+    pressedWhileOpen = false;
+  });
   trigger.addEventListener('click', () => {
     if (panelOpen(panel)) {
+      pressedWhileOpen = false;
       togglePanel(panel, false);
       return;
     }
@@ -180,26 +174,10 @@ export function bindTriggerToggle(
   });
 }
 
-/**
- * Roving tabindex: exactly one item in the set is a tab stop.
- *
- * `active` receives `tabindex="0"`; every other item gets `tabindex="-1"`.
- * Call `move` from arrow-key handlers; the returned `items` accessor reflects
- * the current DOM so dynamically added entries join the set.
- */
-export interface RovingSet {
-  items(): HTMLElement[];
-  active(): HTMLElement | undefined;
-  focus(index: number): void;
-  /** Move `+1` or `-1` (wrapping) from the active item and focus it. */
-  step(delta: 1 | -1): void;
-  sync(): void;
-}
-
 export function rovingSet(container: ParentNode, selector: string): RovingSet {
   const items = () =>
     Array.from(container.querySelectorAll<HTMLElement>(selector)).filter(
-      (item) => !isTrue(item, 'aria-disabled') && !isHidden(item),
+      item => !isTrue(item, 'aria-disabled') && !item.matches(':disabled') && !isHidden(item),
     );
 
   const active = (): HTMLElement | undefined => {
@@ -210,16 +188,18 @@ export function rovingSet(container: ParentNode, selector: string): RovingSet {
     const doc = container.ownerDocument;
     const focused = doc?.activeElement;
     if (focused instanceof HTMLElement && all.includes(focused)) return focused;
-    return (
-      all.find((item) => item.getAttribute('tabindex') === '0') ?? all[0]
-    );
+    return all.find(item => item.getAttribute('tabindex') === '0') ?? all[0];
   };
 
   const sync = () => {
+    for (const item of container.querySelectorAll<HTMLElement>(selector)) {
+      if (isTrue(item, 'aria-disabled') || item.matches(':disabled'))
+        item.setAttribute('tabindex', '-1');
+    }
     const all = items();
     // Exactly one tab stop, always: with no authored stop, the first item
     // takes it (a set where every item is `-1` would be unreachable by Tab).
-    const current = all.find((item) => item.getAttribute('tabindex') === '0') ?? all[0];
+    const current = all.find(item => item.getAttribute('tabindex') === '0') ?? all[0];
     for (const item of all) {
       item.setAttribute('tabindex', item === current ? '0' : '-1');
     }
@@ -239,7 +219,7 @@ export function rovingSet(container: ParentNode, selector: string): RovingSet {
     active,
     focus,
     sync,
-    step: (delta) => {
+    step: delta => {
       const all = items();
       if (all.length === 0) return;
       const current = active();
@@ -276,7 +256,7 @@ export function typeahead(
       timer = setTimeout(() => {
         buffer = '';
       }, 500);
-      return ordered.find((item) => lower(item).startsWith(char.toLowerCase()));
+      return ordered.find(item => lower(item).startsWith(char.toLowerCase()));
     }
 
     buffer = buffer + char;
@@ -284,7 +264,7 @@ export function typeahead(
       buffer = '';
     }, 500);
     const needle = buffer.toLowerCase();
-    return all.find((item) => lower(item).startsWith(needle));
+    return all.find(item => lower(item).startsWith(needle));
   };
 }
 
@@ -296,9 +276,7 @@ export function typeahead(
  */
 export function itemValue(item: HTMLElement): string {
   return (
-    item.getAttribute('data-value') ??
-    item.getAttribute('value') ??
-    (item.textContent ?? '').trim()
+    item.getAttribute('data-value') ?? item.getAttribute('value') ?? (item.textContent ?? '').trim()
   );
 }
 
@@ -312,14 +290,13 @@ export function clampNumber(value: number, min: number, max: number): number {
  * Guarantee both halves of a labelled pair carry `id`s (tabs and panels,
  * triggers and menus) and return them in `[first, second]` order.
  */
-export function pairIds(
-  first: HTMLElement,
-  second: HTMLElement,
-  prefix: string,
-): [string, string] {
+export function pairIds(first: HTMLElement, second: HTMLElement, prefix: string): [string, string] {
   if (first.id === '') first.id = `${prefix}-${pairCounter++}`;
   if (second.id === '') second.id = `${prefix}-${pairCounter++}`;
   return [first.id, second.id];
 }
 
 let pairCounter = 0;
+
+export type { RovingSet } from '../interfaces/components/shared.ts';
+export type { DataState } from '../types/components/shared.ts';

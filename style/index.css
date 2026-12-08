@@ -15,6 +15,6 @@
 @import "./base.css";
 @import "./elements.css";
 @import "./focus.css";
-@import "./native-controls.css";
+@import "./nativeControls.css";
 @import "./motion.css";
-@import "./forced-colors.css";
+@import "./forcedColors.css";

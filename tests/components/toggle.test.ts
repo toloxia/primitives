@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { initToggles } from '@primitives/components/toggle';
-import { initToggleGroups } from '@primitives/components/toggle-group';
+import { initToggleGroups } from '@primitives/components/toggleGroup';
 
 describe('toggle', () => {
   it('flips aria-pressed and reports the change', () => {

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import { initResizables } from '@primitives/components/resizable';
-import { initFileFields } from '@primitives/components/file-field';
-import { initContextMenus } from '@primitives/components/context-menu';
+import { initFileFields } from '@primitives/components/fileField';
+import { initContextMenus } from '@primitives/components/contextMenu';
 import { initMenubars } from '@primitives/components/menubar';
 import { initAccordions } from '@primitives/components/accordion';
-import { initNavigationMenus } from '@primitives/components/navigation-menu';
+import { initNavigationMenus } from '@primitives/components/navigationMenu';
 
 describe('resizable', () => {
   function fixture(): { container: HTMLElement; panel: HTMLElement; handle: HTMLElement } {
@@ -46,17 +46,50 @@ describe('resizable', () => {
     expect(panel.style.width).toBe('208px');
   });
 
+  it('does not resize a horizontal split on vertical arrow keys', () => {
+    const { panel, handle } = fixture();
+    Object.defineProperty(panel, 'offsetWidth', { get: () => Number.parseFloat(panel.style.width) });
+    initResizables();
+    const event = new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true });
+    handle.dispatchEvent(event);
+    expect(panel.style.width).toBe('240px');
+    expect(event.defaultPrevented).toBe(false);
+  });
+
+  it('clears drag state if pointer capture is lost', () => {
+    const { handle } = fixture();
+    handle.setPointerCapture = () => undefined;
+    initResizables();
+    handle.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 1, isPrimary: true, clientX: 240 }));
+    handle.dispatchEvent(new PointerEvent('lostpointercapture', { pointerId: 1 }));
+    expect(handle.hasAttribute('data-state')).toBe(false);
+  });
+
+  it('resizes the dragged panel from its own initial size', () => {
+    document.body.innerHTML = '<div data-tlx-resizable><div style="width: 200px"></div><div data-tlx-handle></div><div style="width: 150px"></div><div data-tlx-handle></div><div></div></div>';
+    const handles = document.querySelectorAll<HTMLElement>('[data-tlx-handle]');
+    const handle = handles[1]!;
+    const panel = handle.previousElementSibling as HTMLElement;
+    Object.defineProperty(panel, 'offsetWidth', { get: () => Number.parseFloat(panel.style.width) });
+    handle.setPointerCapture = () => undefined;
+    initResizables();
+    handle.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 7, isPrimary: true, clientX: 350, bubbles: true }));
+    handle.dispatchEvent(new PointerEvent('pointermove', { pointerId: 7, clientX: 370, bubbles: true }));
+    expect(panel.style.width).toBe('170px');
+  });
+
   it('marks dragging state across pointer events', () => {
     const { container, panel } = fixture();
     const handle = container.querySelector<HTMLElement>('[data-tlx-handle]')!;
     handle.setPointerCapture = () => undefined; // jsdom has no pointer capture
+    Object.defineProperty(panel, 'offsetWidth', { get: () => Number.parseFloat(panel.style.width || '240') });
     // The drag tracks the pointer against the container's box; jsdom lays
     // nothing out, so seed the rect a layout engine would produce.
     container.getBoundingClientRect = () =>
       ({ left: 0, top: 0, right: 600, bottom: 200, width: 600, height: 200, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
     initResizables();
 
-    const down = new PointerEvent('pointerdown', { pointerId: 1, clientX: 240, bubbles: true });
+    const down = new PointerEvent('pointerdown', { pointerId: 1, isPrimary: true, clientX: 240, bubbles: true });
     handle.dispatchEvent(down);
     expect(handle.getAttribute('data-state')).toBe('dragging');
 
@@ -105,6 +138,23 @@ describe('file field', () => {
 });
 
 describe('context menu', () => {
+  it('binds when its referenced panel is added after the region', () => {
+    document.body.innerHTML = '<div data-tlx-context-menu="late-menu">Row</div>';
+    const region = document.querySelector<HTMLElement>('[data-tlx-context-menu]')!;
+    initContextMenus();
+
+    const panel = document.createElement('div');
+    panel.id = 'late-menu';
+    panel.setAttribute('popover', 'auto');
+    let shown = 0;
+    panel.showPopover = () => { shown += 1; };
+    document.body.append(panel);
+    initContextMenus();
+    region.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+
+    expect(shown).toBe(1);
+  });
+
   it('shows the panel at the pointer on contextmenu', () => {
     document.body.innerHTML = `
       <div data-tlx-context-menu="cm">Row</div>
@@ -144,6 +194,21 @@ describe('menubar', () => {
   });
 });
 
+describe('menubar direction', () => {
+  it('reverses horizontal navigation in right-to-left layouts', () => {
+    document.body.innerHTML = `
+      <div role="menubar" data-tlx-menubar style="direction: rtl">
+        <button data-tlx-menu-trigger>File</button>
+        <button data-tlx-menu-trigger>Edit</button>
+        <button data-tlx-menu-trigger>View</button>
+      </div>
+    `;
+    initMenubars();
+    document.querySelector('[role="menubar"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    expect(document.activeElement?.textContent).toBe('Edit');
+  });
+});
+
 describe('accordion', () => {
   it('closes the other members when one opens in single mode', () => {
     document.body.innerHTML = `
@@ -161,6 +226,27 @@ describe('accordion', () => {
 
     expect(items[0]!.open).toBe(false);
     expect(items[1]!.open).toBe(true);
+  });
+
+  it('keeps nested accordion selections independent from the parent group', () => {
+    document.body.innerHTML = `
+      <div data-tlx-accordion>
+        <details id="outer" open><summary>Outer</summary>
+          <div data-tlx-accordion>
+            <details id="inner-one" open><summary>One</summary></details>
+            <details id="inner-two"><summary>Two</summary></details>
+          </div>
+        </details>
+        <details id="other"><summary>Other</summary></details>
+      </div>
+    `;
+    initAccordions();
+    const second = document.getElementById('inner-two') as HTMLDetailsElement;
+    second.open = true;
+    second.dispatchEvent(new Event('toggle'));
+    expect((document.getElementById('outer') as HTMLDetailsElement).open).toBe(true);
+    expect((document.getElementById('inner-one') as HTMLDetailsElement).open).toBe(false);
+    expect(second.open).toBe(true);
   });
 
   it('leaves members independent in multiple mode', () => {

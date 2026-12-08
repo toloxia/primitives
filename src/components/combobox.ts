@@ -1,3 +1,5 @@
+import { queryIncludingRoot } from '../internal/query.ts';
+
 /**
  * Combobox: an input that filters and selects from a `[role="listbox"]`
  * panel, with `aria-activedescendant` navigation and the Popover API
@@ -6,14 +8,14 @@
  * Markup contract:
  *
  * ```html
- * <div data-tlx-combobox>
- *   <input role="combobox" aria-expanded="false" aria-controls="opts"
- *          aria-autocomplete="list" popovertarget="opts" />
- *   <ul role="listbox" id="opts" popover data-tlx-combobox-list>
- *     <li role="option" data-value="png">PNG</li>
- *     <li role="option" data-value="webp">WebP</li>
- *   </ul>
- * </div>
+ * <tlx-combobox>
+ *   <tlx-combobox-input aria-expanded="false" aria-controls="opts"
+ *                       aria-autocomplete="list" popovertarget="opts"></tlx-combobox-input>
+ *   <tlx-combobox-list id="opts" popover>
+ *     <tlx-combobox-option data-value="png">PNG</tlx-combobox-option>
+ *     <tlx-combobox-option data-value="webp">WebP</tlx-combobox-option>
+ *   </tlx-combobox-list>
+ * </tlx-combobox>
  * ```
  *
  * Filtering runs on `data-tlx-filter` (`startsWith` default, `contains`,
@@ -23,7 +25,7 @@
  * `tlx:change` with the option's `data-value`.
  */
 
-import { bindPanel, bindTriggerToggle, panelOpen, togglePanel } from './shared.ts';
+import { bindPanel, bindTriggerToggle, itemValue, panelOpen, togglePanel } from './shared.ts';
 
 interface Parts {
   input: HTMLInputElement;
@@ -52,11 +54,16 @@ function matches(filter: string, query: string, option: HTMLElement): boolean {
   return filter === 'contains' ? text.includes(needle) : text.startsWith(needle);
 }
 
-function applyFilter(parts: Parts, filter: string): void {
+function applyFilter(parts: Parts, filter: string, filtered: WeakSet<HTMLElement>): void {
+  if (filter === 'manual') return;
   const query = parts.input.value;
   for (const option of parts.options()) {
-    if (matches(filter, query, option)) option.removeAttribute('hidden');
-    else option.setAttribute('hidden', '');
+    if (matches(filter, query, option)) {
+      if (filtered.delete(option)) option.removeAttribute('hidden');
+    } else if (!option.hasAttribute('hidden')) {
+      option.setAttribute('hidden', '');
+      filtered.add(option);
+    }
   }
 }
 
@@ -74,23 +81,25 @@ function setActive(parts: Parts, option: HTMLElement | undefined): void {
 }
 
 function visibleOptions(parts: Parts): HTMLElement[] {
-  return parts.options().filter((option) => !option.hasAttribute('hidden'));
+  return parts.options().filter((option) => option.closest('[hidden], [aria-hidden="true"]') === null);
 }
 
 // Disabled options stay visible but are not navigable or pickable, matching
 // the listbox module's contract.
 function pickable(option: HTMLElement): boolean {
-  return option.getAttribute('aria-disabled') !== 'true';
+  return option.getAttribute('aria-disabled') !== 'true' && !option.matches(':disabled');
 }
 
 function pick(parts: Parts, option: HTMLElement): void {
   for (const entry of parts.options()) {
     entry.setAttribute('aria-selected', entry === option ? 'true' : 'false');
   }
-  const value = option.dataset.value ?? (option.textContent ?? '').trim();
+  const value = itemValue(option);
   parts.input.value = (option.textContent ?? '').trim();
   parts.input.dataset.value = value;
+  parts.listbox.dataset.value = value;
   togglePanel(parts.listbox, false);
+  parts.input.focus();
   parts.input.dispatchEvent(
     new CustomEvent('tlx:change', { bubbles: true, detail: { value } }),
   );
@@ -99,17 +108,49 @@ function pick(parts: Parts, option: HTMLElement): void {
 function bindCombobox(root: HTMLElement): void {
   const parts = collect(root);
   if (parts === undefined) return;
+  root.dataset.tlxComboboxBound = 'true';
   const filter = root.dataset.tlxFilter ?? 'startsWith';
   const live = { current: -1 };
+  const filtered = new WeakSet<HTMLElement>();
+  const authored = parts.options().find((option) => option.getAttribute('aria-selected') === 'true');
+  const label = (authored?.textContent ?? '').trim();
+  const initial = authored !== undefined && (parts.input.value === '' || parts.input.value === label)
+    ? authored
+    : undefined;
+  if (initial !== undefined) {
+    parts.input.value = label;
+    parts.input.dataset.value = itemValue(initial);
+  } else if (authored !== undefined) {
+    delete parts.input.dataset.value;
+  }
+  for (const option of parts.options()) {
+    option.setAttribute('aria-selected', option === initial ? 'true' : 'false');
+  }
+  parts.listbox.dataset.value = parts.input.dataset.value ?? '';
 
   bindPanel(parts.input, parts.listbox, () => {
-    applyFilter(parts, filter);
+    applyFilter(parts, filter, filtered);
+    const visible = visibleOptions(parts);
+    const activeId = parts.input.getAttribute('aria-activedescendant');
+    const active = visible.find((option) => option.id === activeId && pickable(option));
+    live.current = active === undefined ? -1 : visible.indexOf(active);
+    if (active === undefined) setActive(parts, undefined);
+  });
+
+  parts.listbox.addEventListener('toggle', () => {
+    if (panelOpen(parts.listbox)) return;
     live.current = -1;
     setActive(parts, undefined);
   });
 
   parts.input.addEventListener('input', () => {
-    applyFilter(parts, filter);
+    // Typed text is no longer the previously committed option.
+    delete parts.input.dataset.value;
+    parts.listbox.dataset.value = '';
+    for (const option of parts.options()) {
+      if (option.getAttribute('aria-selected') === 'true') option.setAttribute('aria-selected', 'false');
+    }
+    applyFilter(parts, filter, filtered);
     // Filtering reshuffles the visible list; the highlight index refers to
     // the previous list until the next arrow press recomputes it.
     live.current = -1;
@@ -144,11 +185,12 @@ function bindCombobox(root: HTMLElement): void {
       togglePanel(parts.listbox, true);
       const delta = event.key === 'ArrowDown' ? 1 : -1;
       const n = all.length;
+      const start = live.current < 0 && delta < 0 ? 0 : live.current;
       let next: HTMLElement | undefined;
       // Walk at most n steps: disabled options are passed over, and a list
       // where every option is disabled leaves the highlight where it was.
       for (let step = 1; step <= n; step++) {
-        const candidate = all[(((live.current + delta * step) % n) + n) % n];
+        const candidate = all[(((start + delta * step) % n) + n) % n];
         if (candidate !== undefined && pickable(candidate)) {
           next = candidate;
           live.current = all.indexOf(candidate);
@@ -169,7 +211,7 @@ function bindCombobox(root: HTMLElement): void {
       if (
         active !== null &&
         parts.listbox.contains(active) &&
-        active.getAttribute('hidden') === null &&
+        visibleOptions(parts).includes(active as HTMLElement) &&
         pickable(active)
       ) {
         event.preventDefault();
@@ -180,24 +222,24 @@ function bindCombobox(root: HTMLElement): void {
 
   parts.listbox.addEventListener('click', (event) => {
     const option = (event.target as Element | null)?.closest<HTMLElement>('[role="option"]');
-    if (option !== null && option !== undefined && pickable(option)) {
+    if (option !== null && option !== undefined && visibleOptions(parts).includes(option) && pickable(option)) {
       pick(parts, option);
     }
   });
 
   parts.listbox.addEventListener('pointermove', (event) => {
     const option = (event.target as Element | null)?.closest<HTMLElement>('[role="option"]');
-    if (option !== null && option !== undefined && pickable(option)) {
+    if (option !== null && option !== undefined && visibleOptions(parts).includes(option) && pickable(option)) {
       setActive(parts, option);
       live.current = visibleOptions(parts).indexOf(option);
     }
   });
 }
 
-function initComboboxes(root: ParentNode = document): void {
-  for (const element of root.querySelectorAll<HTMLElement>('tlx-combobox, [data-tlx-combobox]')) {
+function initComboboxes(root: ParentNode | undefined = typeof document === 'undefined' ? undefined : document): void {
+  if (root === undefined) return;
+  for (const element of queryIncludingRoot<HTMLElement>(root, 'tlx-combobox, [data-tlx-combobox]')) {
     if (element.dataset.tlxComboboxBound === 'true') continue;
-    element.dataset.tlxComboboxBound = 'true';
     bindCombobox(element);
   }
 }

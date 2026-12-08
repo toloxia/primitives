@@ -124,4 +124,20 @@ describe('toolbar', () => {
     expect(buttons[0]!.getAttribute('tabindex')).toBe('0');
     expect(buttons[1]!.getAttribute('tabindex')).toBe('-1');
   });
+  it('removes an aria-disabled control from the toolbar tab sequence', () => {
+    document.body.innerHTML = '<div role="toolbar" data-tlx-toolbar><button aria-disabled="true">Unavailable</button><button>Available</button></div>';
+    initToolbars();
+    const buttons = document.querySelectorAll<HTMLButtonElement>('button');
+    expect(buttons[0]!.tabIndex).toBe(-1);
+    expect(buttons[1]!.tabIndex).toBe(0);
+  });
+
+  it('updates the tab stop when a toolbar item receives focus by pointer', () => {
+    document.body.innerHTML = '<div role="toolbar" data-tlx-toolbar><button>First</button><button>Second</button></div>';
+    initToolbars();
+    const buttons = document.querySelectorAll<HTMLButtonElement>('button');
+    buttons[1]!.focus();
+    expect(buttons[0]!.tabIndex).toBe(-1);
+    expect(buttons[1]!.tabIndex).toBe(0);
+  });
 });

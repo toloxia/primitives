@@ -1,3 +1,5 @@
+import { queryIncludingRoot } from '../internal/query.ts';
+
 /**
  * Toggle: a button whose pressed state is script-managed. HTML has no
  * native "stays pressed" button, so this one attribute toggle is the
@@ -6,15 +8,16 @@
  * Markup contract:
  *
  * ```html
- * <button type="button" data-tlx-toggle aria-pressed="false">Bold</button>
+ * <tlx-toggle aria-pressed="false">Bold</tlx-toggle>
  * ```
  *
  * Click flips `aria-pressed` and dispatches `tlx:change`. Style
  * `[aria-pressed='true']`.
  */
 
-function initToggles(root: ParentNode = document): void {
-  for (const button of root.querySelectorAll<HTMLElement>('[data-tlx-toggle]')) {
+function initToggles(root: ParentNode | undefined = typeof document === 'undefined' ? undefined : document): void {
+  if (root === undefined) return;
+  for (const button of queryIncludingRoot<HTMLElement>(root, '[data-tlx-toggle]')) {
     if (button.dataset.tlxToggleBound === 'true') continue;
     // A toggle-group owns its members' semantics (single vs multiple,
     // allow-none); binding here too would double-flip each click.
@@ -24,6 +27,7 @@ function initToggles(root: ParentNode = document): void {
       button.setAttribute('aria-pressed', 'false');
     }
     button.addEventListener('click', () => {
+      if (button.getAttribute('aria-disabled') === 'true' || button.matches(':disabled')) return;
       const pressed = button.getAttribute('aria-pressed') === 'true';
       button.setAttribute('aria-pressed', pressed ? 'false' : 'true');
       button.dispatchEvent(

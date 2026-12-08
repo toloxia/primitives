@@ -1,0 +1,78 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { initResizables } from '@primitives/components/resizable';
+
+describe('percentage resizable', () => {
+  afterEach(() => { vi.unstubAllGlobals(); document.body.replaceChildren(); });
+  it('accounts for padding and gaps and rejects unsupported panel counts', () => {
+    document.body.innerHTML = '<tlx-resizable data-tlx-resize-percent style="padding: 0 10px; column-gap: 5px"><div style="width: 82px"></div><tlx-resize-handle aria-valuemin="0" aria-valuemax="100"></tlx-resize-handle><div></div></tlx-resizable><tlx-resizable data-tlx-resize-percent><div></div><tlx-resize-handle></tlx-resize-handle><div></div><div></div></tlx-resizable>';
+    const [root, invalid] = document.querySelectorAll<HTMLElement>('tlx-resizable');
+    const panel = root!.firstElementChild as HTMLElement;
+    const handle = root!.querySelector<HTMLElement>('tlx-resize-handle')!;
+    Object.defineProperty(root, 'clientWidth', { value: 200 });
+    Object.defineProperty(handle, 'offsetWidth', { value: 6 });
+    Object.defineProperty(panel, 'offsetWidth', { get: () => Number.parseFloat(panel.style.width) });
+    initResizables();
+    expect(handle.getAttribute('aria-valuenow')).toBe('50');
+    handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+    expect(panel.style.width).toBe('164px');
+    expect(invalid!.hasAttribute('data-tlx-resizable-bound')).toBe(false);
+  });
+  it('preserves a selected percentage when the container grows', () => {
+    let onResize: (() => void) | undefined;
+    vi.stubGlobal('ResizeObserver', class { constructor(callback: () => void) { onResize = callback; } observe() {} disconnect() {} });
+    document.body.innerHTML = '<tlx-resizable data-tlx-resize-percent><div style="width: 90px"></div><tlx-resize-handle aria-valuemin="0" aria-valuemax="100"></tlx-resize-handle><div></div></tlx-resizable>';
+    const root = document.querySelector<HTMLElement>('tlx-resizable')!;
+    const panel = root.firstElementChild as HTMLElement;
+    const handle = root.querySelector<HTMLElement>('tlx-resize-handle')!;
+    let width = 306;
+    Object.defineProperty(root, 'clientWidth', { get: () => width });
+    Object.defineProperty(handle, 'offsetWidth', { value: 6 });
+    Object.defineProperty(panel, 'offsetWidth', { get: () => Number.parseFloat(panel.style.width) });
+    initResizables();
+    expect(handle.getAttribute('aria-valuenow')).toBe('30');
+    width = 606;
+    onResize!();
+    expect(panel.style.width).toBe('180px');
+    expect(handle.getAttribute('aria-valuenow')).toBe('30');
+  });
+  it('uses 0–100 accessible values, two-percent arrow steps, and Home/End', () => {
+    document.body.innerHTML = '<tlx-resizable data-tlx-resize-percent><div data-tlx-panel style="width: 147px"></div><tlx-resize-handle aria-valuemin="0" aria-valuemax="100"></tlx-resize-handle><div data-tlx-panel></div></tlx-resizable>';
+    const root = document.querySelector<HTMLElement>('tlx-resizable')!;
+    const panel = root.querySelector<HTMLElement>('[data-tlx-panel]')!;
+    const handle = root.querySelector<HTMLElement>('tlx-resize-handle')!;
+    Object.defineProperty(root, 'clientWidth', { value: 300 });
+    Object.defineProperty(handle, 'offsetWidth', { value: 6 });
+    Object.defineProperty(panel, 'offsetWidth', { get: () => Number.parseFloat(panel.style.width) });
+    initResizables();
+    expect(handle.getAttribute('aria-valuenow')).toBe('50');
+    handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    expect(handle.getAttribute('aria-valuenow')).toBe('52');
+    handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+    expect(handle.getAttribute('aria-valuenow')).toBe('0');
+    handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+    expect(handle.getAttribute('aria-valuenow')).toBe('100');
+    document.body.replaceChildren();
+  });
+  it('restores a pointer drag on Escape or pointer cancellation', () => {
+    document.body.innerHTML = '<tlx-resizable data-tlx-resize-percent><div style="width: 147px"></div><tlx-resize-handle aria-valuemin="0" aria-valuemax="100"></tlx-resize-handle><div></div></tlx-resizable>';
+    const root = document.querySelector<HTMLElement>('tlx-resizable')!;
+    const panel = root.firstElementChild as HTMLElement;
+    const handle = root.querySelector<HTMLElement>('tlx-resize-handle')!;
+    Object.defineProperty(root, 'clientWidth', { value: 300 });
+    Object.defineProperty(handle, 'offsetWidth', { value: 6 });
+    Object.defineProperty(panel, 'offsetWidth', { get: () => Number.parseFloat(panel.style.width) });
+    handle.setPointerCapture = () => {};
+    initResizables();
+    handle.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 1, isPrimary: true, clientX: 100, bubbles: true }));
+    handle.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, clientX: 140, bubbles: true }));
+    expect(panel.style.width).toBe('187px');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(panel.style.width).toBe('147px');
+    handle.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 2, isPrimary: true, clientX: 100, bubbles: true }));
+    handle.dispatchEvent(new PointerEvent('pointermove', { pointerId: 2, clientX: 130, bubbles: true }));
+    handle.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 2, bubbles: true }));
+    expect(panel.style.width).toBe('147px');
+    expect(handle.hasAttribute('data-state')).toBe(false);
+    document.body.replaceChildren();
+  });
+});

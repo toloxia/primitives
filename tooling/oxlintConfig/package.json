@@ -1,0 +1,10 @@
+{
+  "name": "@toloxia/oxlint-config",
+  "version": "0.2.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "exports": {
+    ".": "./oxlintrc.json",
+    "./oxlintrc.json": "./oxlintrc.json"
+  }
+}

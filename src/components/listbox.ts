@@ -1,14 +1,16 @@
+import { queryIncludingRoot } from '../internal/query.ts';
+
 /**
  * Listbox: the unstyled behavior behind `[role="listbox"]` markup.
  *
  * Markup contract:
  *
  * ```html
- * <ul role="listbox" data-tlx-listbox aria-label="Pick one">
- *   <li role="option" data-value="png" aria-selected="true">PNG</li>
- *   <li role="option" data-value="webp">WebP</li>
- *   <li role="option" data-value="avif" aria-disabled="true">AVIF</li>
- * </ul>
+ * <tlx-listbox aria-label="Pick one">
+ *   <tlx-listbox-option data-value="png" aria-selected="true">PNG</tlx-listbox-option>
+ *   <tlx-listbox-option data-value="webp">WebP</tlx-listbox-option>
+ *   <tlx-listbox-option data-value="avif" aria-disabled="true">AVIF</tlx-listbox-option>
+ * </tlx-listbox>
  * ```
  *
  * `aria-multiselectable="true"` opts into multiple selection (with Ctrl+A);
@@ -25,6 +27,7 @@ function options(listbox: HTMLElement): HTMLElement[] {
   return Array.from(listbox.querySelectorAll<HTMLElement>('[role="option"]')).filter(
     (option) =>
       option.getAttribute('aria-disabled') !== 'true' &&
+      !option.matches(':disabled') &&
       option.getAttribute('aria-hidden') !== 'true' &&
       !isHidden(option),
   );
@@ -47,12 +50,18 @@ function commit(listbox: HTMLElement, picked: HTMLElement[]): void {
 
 function bindListbox(listbox: HTMLElement): void {
   const set: RovingSet = rovingSet(listbox, '[role="option"]');
+  const available = options(listbox);
+  if (!available.some((option) => option.getAttribute('tabindex') === '0')) {
+    const current = available.find((option) => option.getAttribute('aria-selected') === 'true');
+    current?.setAttribute('tabindex', '0');
+  }
   set.sync();
   // APG requires aria-selected on every selectable option, not only after
   // the first commit; authored options without it default to unselected.
   for (const option of listbox.querySelectorAll<HTMLElement>('[role="option"]')) {
     if (!option.hasAttribute('aria-selected')) option.setAttribute('aria-selected', 'false');
   }
+  listbox.dataset.value = selected(listbox).map(itemValue).join(' ');
   const nextOption = typeahead(() => options(listbox), () => set.active());
   const multi = listbox.getAttribute('aria-multiselectable') === 'true';
   // Shift-click extends from the last pick; markup's existing selection
@@ -87,12 +96,12 @@ function bindListbox(listbox: HTMLElement): void {
 
   listbox.addEventListener('keydown', (event) => {
     const key = event.key;
-    if (key === 'ArrowDown') {
+    if (key === 'ArrowDown' || key === 'ArrowUp') {
       event.preventDefault();
-      set.step(1);
-    } else if (key === 'ArrowUp') {
-      event.preventDefault();
-      set.step(-1);
+      if (multi && event.shiftKey && lastPicked === undefined) lastPicked = set.active();
+      set.step(key === 'ArrowDown' ? 1 : -1);
+      const current = set.active();
+      if (multi && event.shiftKey && current !== undefined) activate(current, false, true);
     } else if (key === 'Home') {
       event.preventDefault();
       set.focus(0);
@@ -102,14 +111,14 @@ function bindListbox(listbox: HTMLElement): void {
     } else if (key === 'Enter' || key === ' ') {
       event.preventDefault();
       const option = set.active();
-      if (option !== undefined) activate(option, event.ctrlKey || event.metaKey);
+      if (option !== undefined) activate(option, multi || event.ctrlKey || event.metaKey);
     } else if (key === 'a' && (event.ctrlKey || event.metaKey) && multi) {
       event.preventDefault();
       commit(listbox, options(listbox));
     } else if (key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
       const match = nextOption(key);
       if (match !== undefined) {
-        match.focus();
+        set.focus(set.items().indexOf(match));
         event.preventDefault();
       }
     }
@@ -121,9 +130,9 @@ function bindListbox(listbox: HTMLElement): void {
       option !== null &&
       option !== undefined &&
       listbox.contains(option) &&
-      option.getAttribute('aria-disabled') !== 'true'
+      options(listbox).includes(option)
     ) {
-      activate(option, event.ctrlKey || event.metaKey, event.shiftKey);
+        activate(option, (multi && !event.shiftKey) || event.ctrlKey || event.metaKey, event.shiftKey);
       // A click moves focus to the clicked option (tabindex="-1" accepts
       // programmatic focus); the roving marker must follow it or the next
       // Tab re-enters at the stale stop.
@@ -136,8 +145,11 @@ function bindListbox(listbox: HTMLElement): void {
   });
 }
 
-function initListboxes(root: ParentNode = document): void {
-  for (const listbox of root.querySelectorAll<HTMLElement>('tlx-listbox, [role="listbox"][data-tlx-listbox]')) {
+function initListboxes(root: ParentNode | undefined = typeof document === 'undefined' ? undefined : document): void {
+  if (root === undefined) return;
+  for (const listbox of queryIncludingRoot<HTMLElement>(root, 'tlx-listbox, [role="listbox"][data-tlx-listbox]')) {
+    // A combobox owns its popup's selection and keeps focus on its input.
+    if (listbox.closest('tlx-combobox, [data-tlx-combobox]') !== null) continue;
     if (listbox.dataset.tlxListboxBound === 'true') continue;
     listbox.dataset.tlxListboxBound = 'true';
     bindListbox(listbox);

@@ -1,15 +1,17 @@
+import { queryIncludingRoot } from '../internal/query.ts';
+
 /**
  * Tabs: the unstyled behavior behind `role="tablist"` markup.
  *
  * Markup contract (everything else stays the author's):
  *
  * ```html
- * <div role="tablist" data-tlx-tabs>
- *   <button role="tab" id="t1" data-value="one" aria-selected="true">First</button>
- *   <button role="tab" id="t2" data-value="two">Second</button>
- * </div>
- * <div role="tabpanel" aria-labelledby="t1">…</div>
- * <div role="tabpanel" aria-labelledby="t2" hidden>…</div>
+ * <tlx-tabs aria-label="Views">
+ *   <tlx-tab data-panel="overview" aria-selected="true">Overview</tlx-tab>
+ *   <tlx-tab data-panel="details">Details</tlx-tab>
+ * </tlx-tabs>
+ * <tlx-tab-panel id="overview">Overview content</tlx-tab-panel>
+ * <tlx-tab-panel id="details" hidden>Details content</tlx-tab-panel>
  * ```
  *
  * The module wires roving tabindex, arrow/Home/End navigation, automatic
@@ -20,22 +22,28 @@
 
 import { pairIds, rovingSet, type RovingSet } from './shared.ts';
 
+function panelFor(tab: HTMLElement): HTMLElement | null {
+  const doc = tab.ownerDocument;
+  const explicit = tab.dataset.panel ?? tab.getAttribute('aria-controls');
+  if (explicit !== null && explicit !== undefined && explicit !== '') {
+    return doc.getElementById(explicit);
+  }
+  if (tab.id === '') return null;
+  return doc.getElementById(`${tab.id}-panel`) ??
+    Array.from(doc.querySelectorAll<HTMLElement>('[role="tabpanel"][aria-labelledby]'))
+      .find((panel) => panel.getAttribute('aria-labelledby')?.split(/\s+/).includes(tab.id)) ?? null;
+}
+
 function selectTab(tab: HTMLElement, list: HTMLElement, announce = true): void {
   const tabs = Array.from(list.querySelectorAll<HTMLElement>('[role="tab"]'));
   const value = tab.dataset.value ?? tab.id;
+  const changed = tabs.some((item) => (item.getAttribute('aria-selected') === 'true') !== (item === tab));
 
   for (const item of tabs) {
     const selected = item === tab;
     item.setAttribute('aria-selected', selected ? 'true' : 'false');
     item.setAttribute('tabindex', selected ? '0' : '-1');
-    const panel = item.dataset.panel
-      ? (document.getElementById(item.dataset.panel))
-      : item.id === ''
-        ? null
-        : document.getElementById(`${item.id}-panel`) ??
-          document.querySelector<HTMLElement>(
-            `[role="tabpanel"][aria-labelledby~="${item.id}"]`,
-          );
+    const panel = panelFor(item);
     if (panel !== null) {
       if (item.dataset.panel === undefined && panel.id !== '') {
         item.setAttribute('aria-controls', panel.id);
@@ -48,7 +56,7 @@ function selectTab(tab: HTMLElement, list: HTMLElement, announce = true): void {
   }
 
   list.dataset.value = value;
-  if (announce) {
+  if (announce && changed) {
     list.dispatchEvent(
       new CustomEvent('tlx:change', { bubbles: true, detail: { value } }),
     );
@@ -71,7 +79,15 @@ function bindList(list: HTMLElement): void {
     }
   };
 
+  list.addEventListener('focusout', (event) => {
+    if (event.relatedTarget instanceof Node && list.contains(event.relatedTarget)) return;
+    const items = set.items();
+    const selected = items.find((item) => item.getAttribute('aria-selected') === 'true') ?? items[0];
+    for (const item of items) item.tabIndex = item === selected ? 0 : -1;
+  });
+
   list.addEventListener('keydown', (event) => {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
     const key = event.key;
     const horizontal = list.getAttribute('aria-orientation') !== 'vertical';
     // In RTL reading order Left and Right swap meaning.
@@ -98,10 +114,11 @@ function bindList(list: HTMLElement): void {
   });
 
   list.addEventListener('click', (event) => {
+    if (event.defaultPrevented) return;
     const tab = (event.target as Element | null)?.closest<HTMLElement>('[role="tab"]');
     if (tab !== null && tab !== undefined && list.contains(tab)) {
       // A disabled tab is a visible no: keep the current selection.
-      if (tab.getAttribute('aria-disabled') === 'true') return;
+      if (tab.getAttribute('aria-disabled') === 'true' || tab.matches(':disabled')) return;
       selectTab(tab, list);
     }
   });
@@ -110,8 +127,9 @@ function bindList(list: HTMLElement): void {
   // handler above already routes; nothing extra needed).
 }
 
-function initTabs(root: ParentNode = document): void {
-  for (const list of root.querySelectorAll<HTMLElement>('tlx-tabs, [role="tablist"][data-tlx-tabs]')) {
+function initTabs(root: ParentNode | undefined = typeof document === 'undefined' ? undefined : document): void {
+  if (root === undefined) return;
+  for (const list of queryIncludingRoot<HTMLElement>(root, 'tlx-tabs, [role="tablist"][data-tlx-tabs]')) {
     if (list.dataset.tlxTabsBound === 'true') continue;
     list.dataset.tlxTabsBound = 'true';
     bindList(list);
@@ -120,15 +138,7 @@ function initTabs(root: ParentNode = document): void {
     // markup's initial `aria-selected` (first tab wins when none is set).
     const tabs = Array.from(list.querySelectorAll<HTMLElement>('[role="tab"]'));
     for (const tab of tabs) {
-      const panel =
-        tab.dataset.panel !== undefined
-          ? document.getElementById(tab.dataset.panel)
-          : tab.id === ''
-            ? null
-            : document.getElementById(`${tab.id}-panel`) ??
-              document.querySelector<HTMLElement>(
-                `[role="tabpanel"][aria-labelledby~="${tab.id}"]`,
-              );
+      const panel = panelFor(tab);
       if (panel !== null) {
         pairIds(tab, panel, 'tlx-tabs');
         if (tab.getAttribute('aria-controls') === null) {
@@ -146,7 +156,8 @@ function initTabs(root: ParentNode = document): void {
       }
     }
 
-    const initial = tabs.find((tab) => tab.getAttribute('aria-selected') === 'true') ?? tabs[0];
+    const enabled = tabs.filter((tab) => tab.getAttribute('aria-disabled') !== 'true' && !tab.matches(':disabled'));
+    const initial = enabled.find((tab) => tab.getAttribute('aria-selected') === 'true') ?? enabled[0];
     // Initial selection only reconciles the markup; no change event fires
     // before any user interaction.
     if (initial !== undefined) selectTab(initial, list, false);

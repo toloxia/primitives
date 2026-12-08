@@ -73,4 +73,53 @@ describe('calendar', () => {
     expect(parts.label.textContent).toBe('January 2027');
     expect(root.querySelector<HTMLElement>('[data-tlx-date="2027-01-01"]')).not.toBeNull();
   });
+  it('moves exactly one year with Shift and PageDown', () => {
+    const root = fixture();
+    createCalendar(root);
+    root.querySelector('[data-tlx-grid]')!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'PageDown', shiftKey: true, bubbles: true }),
+    );
+    expect(root.dataset.value).toBe('2027-10-03');
+  });
+
+  it('navigates from the focused day after using the month controls', () => {
+    const root = fixture();
+    createCalendar(root);
+    root.querySelector<HTMLElement>('[data-tlx-next]')!.click();
+    const day = root.querySelector<HTMLElement>('[data-tlx-date="2026-11-01"]')!;
+    day.focus();
+    day.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    expect(root.dataset.value).toBe('2026-11-02');
+  });
+
+  it.each([
+    ['2026-10-05', '2026-10-11'],
+    ['2026-10-09', '2026-10-11'],
+    ['2026-10-11', '2026-10-11'],
+  ])('End moves from %s to the Sunday of the same week', (initial, expected) => {
+    const root = fixture();
+    root.dataset.value = initial;
+    createCalendar(root);
+    const selected = root.querySelector<HTMLElement>(`[data-tlx-date="${initial}"]`)!;
+    selected.focus();
+    selected.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }));
+    expect(root.dataset.value).toBe(expected);
+    expect((document.activeElement as HTMLElement).dataset.tlxDate).toBe(expected);
+  });
+
+  it('leaves modified and already-handled navigation keys alone', () => {
+    const root = fixture();
+    createCalendar(root);
+    const selected = root.querySelector<HTMLElement>('[data-tlx-date="2026-10-03"]')!;
+    selected.focus();
+    const modified = new KeyboardEvent('keydown', { key: 'End', ctrlKey: true, bubbles: true, cancelable: true });
+    selected.dispatchEvent(modified);
+    expect(modified.defaultPrevented).toBe(false);
+    expect(root.dataset.value).toBe('2026-10-03');
+    const handled = new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true });
+    handled.preventDefault();
+    selected.dispatchEvent(handled);
+    expect(root.dataset.value).toBe('2026-10-03');
+  });
+
 });

@@ -1,3 +1,5 @@
+import { queryIncludingRoot } from '../internal/query.ts';
+
 /**
  * Menus: the unstyled behavior behind `[role="menu"]` markup, built on the
  * Popover API for light dismiss, `Esc`, and top-layer stacking.
@@ -5,16 +7,16 @@
  * Markup contract:
  *
  * ```html
- * <button data-tlx-menu-trigger aria-haspopup="menu" popovertarget="m">Open</button>
- * <div role="menu" id="m" popover data-tlx-menu aria-labelledby="...">
- *   <button role="menuitem">Rename</button>
- *   <button role="menuitemcheckbox" aria-checked="true">Grid</button>
- *   <hr role="separator" />
- *   <div role="group" aria-label="Sort">
- *     <button role="menuitemradio" aria-checked="true">Newest</button>
- *     <button role="menuitemradio">Oldest</button>
- *   </div>
- * </div>
+ * <tlx-menu-trigger id="menu-trigger" aria-haspopup="menu" popovertarget="m">Open</tlx-menu-trigger>
+ * <tlx-menu id="m" popover aria-labelledby="menu-trigger">
+ *   <tlx-menu-item>Rename</tlx-menu-item>
+ *   <tlx-menu-checkbox-item aria-checked="true">Grid</tlx-menu-checkbox-item>
+ *   <tlx-menu-separator></tlx-menu-separator>
+ *   <tlx-menu-group aria-label="Sort">
+ *     <tlx-menu-radio-item aria-checked="true">Newest</tlx-menu-radio-item>
+ *     <tlx-menu-radio-item>Oldest</tlx-menu-radio-item>
+ *   </tlx-menu-group>
+ * </tlx-menu>
  * ```
  *
  * The module keeps `aria-expanded`/`data-state` in sync, moves focus into the
@@ -44,13 +46,20 @@ const ITEM_SELECTOR =
 function items(menu: HTMLElement): HTMLElement[] {
   return Array.from(menu.querySelectorAll<HTMLElement>(ITEM_SELECTOR)).filter(
     (item) =>
+      item.closest('[role="menu"]') === menu &&
       item.getAttribute('aria-disabled') !== 'true' &&
+      !item.matches(':disabled') &&
       item.getAttribute('aria-hidden') !== 'true' &&
       !isHidden(item),
   );
 }
 
 function activateItem(item: HTMLElement, menu: HTMLElement, trigger: HTMLElement): void {
+  if (item.getAttribute('aria-disabled') === 'true' || item.matches(':disabled')) return;
+  if (item.dataset.tlxSubmenu !== undefined) {
+    openSubmenu(menu, item);
+    return;
+  }
   const role = item.getAttribute('role');
   if (role === 'menuitemcheckbox') {
     item.setAttribute(
@@ -75,9 +84,21 @@ function activateItem(item: HTMLElement, menu: HTMLElement, trigger: HTMLElement
   // convention for state menus — and submenu triggers hand off to their own
   // panel instead of closing.
   if (item.getAttribute('role') === 'menuitem' && item.dataset.tlxSubmenu === undefined) {
-    togglePanel(menu, false);
-    trigger.focus();
+    closeMenuChain(menu, trigger).focus();
   }
+}
+
+function closeMenuChain(menu: HTMLElement, trigger: HTMLElement): HTMLElement {
+  let current = menu;
+  let returnFocus = trigger;
+  while (true) {
+    const parent = current.dataset.tlxNested === 'true' ? returnFocus.closest<HTMLElement>('[role="menu"]') : null;
+    togglePanel(current, false);
+    if (parent === null) break;
+    current = parent;
+    returnFocus = findTrigger(current);
+  }
+  return returnFocus;
 }
 
 function bindMenu(menu: HTMLElement): void {
@@ -97,6 +118,7 @@ function bindMenu(menu: HTMLElement): void {
   };
 
   menu.addEventListener('keydown', (event) => {
+    if (event.defaultPrevented || (event.target instanceof Element && event.target.closest('[role="menu"]') !== menu)) return;
     const key = event.key;
     const rtl = getComputedStyle(menu).direction === 'rtl';
     if (key === 'ArrowDown') {
@@ -112,7 +134,7 @@ function bindMenu(menu: HTMLElement): void {
       event.preventDefault();
       const all = items(menu);
       all[all.length - 1]?.focus();
-    } else if (key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    } else if (key.length === 1 && key !== ' ' && !event.ctrlKey && !event.metaKey && !event.altKey) {
       const match = nextItem(key);
       if (match !== undefined) {
         match.focus();
@@ -127,8 +149,7 @@ function bindMenu(menu: HTMLElement): void {
     } else if (key === 'Tab') {
       // A menu is not a focus trap: close it, put focus back on the trigger,
       // and let the browser's default Tab continue from there.
-      togglePanel(menu, false);
-      focusTrigger(findTrigger(menu));
+      focusTrigger(closeMenuChain(menu, findTrigger(menu)));
     } else if (key === (rtl ? 'ArrowLeft' : 'ArrowRight')) {
       event.preventDefault();
       openSubmenu(menu);
@@ -146,7 +167,7 @@ function bindMenu(menu: HTMLElement): void {
 
   menu.addEventListener('click', (event) => {
     const item = (event.target as Element | null)?.closest<HTMLElement>(ITEM_SELECTOR);
-    if (item !== null && item !== undefined && menu.contains(item)) {
+    if (item !== null && item !== undefined && item.closest('[role="menu"]') === menu) {
       activateItem(item, menu, findTrigger(menu));
     }
   });
@@ -158,10 +179,19 @@ function bindMenu(menu: HTMLElement): void {
     if (
       item !== null &&
       item !== undefined &&
+      item.closest('[role="menu"]') === menu &&
       item.getAttribute('aria-disabled') !== 'true' &&
+      !item.matches(':disabled') &&
       document.activeElement !== item
     ) {
       item.focus();
+    }
+    if (item?.closest('[role="menu"]') === menu && item.dataset.tlxSubmenu !== undefined && item.getAttribute('aria-disabled') !== 'true' && !item.matches(':disabled') && event.pointerType !== 'touch') {
+      openSubmenu(menu, item, false);
+    } else if (item?.closest('[role="menu"]') === menu && event.pointerType !== 'touch') {
+      for (const child of menu.querySelectorAll<HTMLElement>('[data-tlx-nested="true"]')) {
+        if (findTrigger(child).closest('[role="menu"]') === menu) togglePanel(child, false);
+      }
     }
   });
 }
@@ -175,16 +205,17 @@ function findTrigger(menu: HTMLElement): HTMLElement {
       : null;
   return (
     explicit ??
-    menu.ownerDocument.querySelector<HTMLElement>(
-      `[popovertarget="${menu.id}"], [aria-controls~="${menu.id}"]`,
+    Array.from(menu.ownerDocument.querySelectorAll<HTMLElement>('[popovertarget], [aria-controls]')).find(
+      (candidate) => candidate.getAttribute('popovertarget') === menu.id ||
+        (candidate.getAttribute('aria-controls') ?? '').split(/\s+/).includes(menu.id),
     ) ??
     menu.parentElement ??
     menu
   );
 }
 
-function openSubmenu(menu: HTMLElement): void {
-  const item = items(menu).find((entry) => entry === menu.ownerDocument.activeElement);
+function openSubmenu(menu: HTMLElement, selected?: HTMLElement, focus = true): void {
+  const item = selected ?? items(menu).find((entry) => entry === menu.ownerDocument.activeElement);
   const nestedId = item?.dataset.tlxSubmenu;
   if (nestedId === undefined) return;
   const nested = menu.ownerDocument.getElementById(nestedId);
@@ -193,23 +224,24 @@ function openSubmenu(menu: HTMLElement): void {
   // Land on the nested menu's first item so arrows and typeahead work at
   // once; bindPanel only syncs state for triggers it binds, and a submenu
   // item is not one.
-  items(nested)[0]?.focus();
+  if (focus) items(nested)[0]?.focus();
 }
 
-function initMenus(root: ParentNode = document): void {
-  for (const menu of root.querySelectorAll<HTMLElement>('tlx-menu, [role="menu"][data-tlx-menu]')) {
+function initMenus(root: ParentNode | undefined = typeof document === 'undefined' ? undefined : document): void {
+  if (root === undefined) return;
+  for (const menu of queryIncludingRoot<HTMLElement>(root, 'tlx-menu, [role="menu"][data-tlx-menu]')) {
     if (menu.dataset.tlxMenuBound === 'true') continue;
     menu.dataset.tlxMenuBound = 'true';
     bindMenu(menu);
   }
 
-  for (const trigger of root.querySelectorAll<HTMLElement>('[data-tlx-menu-trigger]')) {
+  for (const trigger of queryIncludingRoot<HTMLElement>(root, '[data-tlx-menu-trigger]')) {
     if (trigger.dataset.tlxTriggerBound === 'true') continue;
-    trigger.dataset.tlxTriggerBound = 'true';
     const menuId =
       trigger.getAttribute('popovertarget') ?? trigger.getAttribute('aria-controls') ?? '';
     const menu = trigger.ownerDocument.getElementById(menuId);
     if (menu === null) continue;
+    trigger.dataset.tlxTriggerBound = 'true';
     let focusLast = false;
     bindPanel(trigger, menu, () => {
       // Focus lands on the menu itself; drop into the first item immediately
@@ -234,7 +266,7 @@ function initMenus(root: ParentNode = document): void {
 
   // Mark nested menus so ArrowLeft knows to close outward, and sync each
   // submenu trigger's aria-expanded with its panel.
-  for (const item of root.querySelectorAll<HTMLElement>('[data-tlx-submenu]')) {
+  for (const item of queryIncludingRoot<HTMLElement>(root, '[data-tlx-submenu]')) {
     const doc = root instanceof Document ? root : root.ownerDocument;
     const nested = doc?.getElementById(item.dataset.tlxSubmenu ?? '');
     if (nested === null || nested === undefined) continue;
@@ -245,6 +277,10 @@ function initMenus(root: ParentNode = document): void {
     // return and light dismiss both read it.
     if (item.getAttribute('aria-expanded') === null) {
       item.setAttribute('aria-expanded', 'false');
+    }
+    if (item.dataset.tlxSubmenuBound !== 'true') {
+      item.dataset.tlxSubmenuBound = 'true';
+      bindPanel(item, nested);
     }
   }
 }

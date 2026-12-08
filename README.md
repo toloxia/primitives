@@ -1,55 +1,23 @@
-<p align="center">
-  <a href="https://toloxia.tech">
-    <picture>
-      <img alt="Toloxia" src="https://toloxia.tech/wordmark.svg" height="90">
-    </picture>
-  </a>
-</p>
+# @toloxia-beta/primitives
 
-<h1 align="center">@toloxia-beta/primitives</h1>
-
-<p align="center">
 [![CI](https://github.com/toloxia/primitives/actions/workflows/ci.yml/badge.svg)](https://github.com/toloxia/primitives/actions/workflows/ci.yml)
-[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
-![Node](https://img.shields.io/badge/node-%3E%3D24-green.svg)
-![No React](https://img.shields.io/badge/dependencies-0-informational.svg)
-</p>
+[![npm version](https://img.shields.io/npm/v/%40toloxia-beta%2Fprimitives)](https://www.npmjs.com/package/@toloxia-beta/primitives)
+[![npm downloads](https://img.shields.io/npm/dm/%40toloxia-beta%2Fprimitives?label=downloads)](https://www.npmjs.com/package/@toloxia-beta/primitives)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
+![Status: beta](https://img.shields.io/badge/status-beta-orange.svg)
+![Node.js](https://img.shields.io/badge/Node.js-24.15%2B%20on%2024.x%20%7C%2026%2B-green.svg)
 
-The framework-neutral web platform layer for the Toloxia UI ecosystem: CSS tokens,
-native-control styling, and a handful of dependency-free DOM utilities. It has no
-React, no Next.js, and no build-time framework assumptions, so a plain
-HTML/CSS project can use it directly.
+Framework-neutral HTML, CSS, and DOM utilities for web interfaces. Use native
+HTML where the browser already provides the interaction, and add a small
+behavior module for composite controls such as tabs, menus, trees, and
+comboboxes. The package has no runtime dependencies and does not require React.
 
-## What this package is
-
-This is the layer **below** React. Everything here is either pure CSS or plain
-JavaScript that attaches behavior the browser does not expose to markup alone.
-
-- **CSS**: cascade layers, design tokens, `:focus-visible`, reduced-motion,
-  forced-colors and high-contrast support, RTL-safe logical layout, and neutral
-  styling for native controls through `tx-*` classes.
-- **DOM utilities**: a live-region announcer, tabbable-element queries, a
-  modal scroll-lock, and pure calendar arithmetic. Server-safe; each no-ops
-  where there is no DOM.
-
-It deliberately does **not** wrap ordinary HTML. There is no `<Button>` component
-and no JavaScript behind a `<button>`: native HTML already provides focus,
-keyboard activation, and form association. See [NATIVE-PATTERNS.md](./NATIVE-PATTERNS.md).
-
-## Framework boundaries
-
-```text
-@toloxia-beta/primitives        framework-neutral: HTML + CSS + native browser behavior
-        ↑
-@toloxia-beta/primitives-react  React behavioral primitives
-        ↑
-
-```
-
-React state, context, portals, controlled components, roving tabindex, and focus
-management belong in `@toloxia-beta/primitives-react`, not here. Any React framework
-or bundler consumes `@toloxia-beta/primitives-react` directly; there is no separate
-package per framework.
+> [!WARNING]
+> **Beta, version 0.6.0.** APIs and behavior may change before 1.0. Pin the
+> version you use and test it in your own application. Take extra care before
+> adopting it across a large organization, in business-critical products, or in
+> regulated environments. Check keyboard and screen-reader behavior in the
+> browsers your users rely on.
 
 ## Install
 
@@ -57,148 +25,123 @@ package per framework.
 npm install @toloxia-beta/primitives
 ```
 
-## Use the CSS
+The package is ESM. Use a bundler or an import map for bare package imports.
+Package development and builds require Node.js 24.15 or later in the 24.x
+line, or Node.js 26 or later. The regular ESM output targets ES2024; the
+standalone CDN bundle targets ES2022.
 
-Import the whole layer set once, in cascade order:
+## Quick start
 
-```css
-@import "@toloxia-beta/primitives/style";
+Import the optional CSS and the automatic behavior entry from your app's
+JavaScript or TypeScript entry point:
+
+```ts
+import "@toloxia-beta/primitives/style";
+import "@toloxia-beta/primitives/components/auto";
 ```
 
-Or pull individual layers (`@toloxia-beta/primitives/style/tokens`,
-`…/base`, `…/focus`, `…/native-controls`, `…/motion`). Re-skin every native
-control by overriding the tokens in your own `:root`.
+The stylesheet styles native controls with `tx-*` classes. The automatic
+entry binds `tlx-*` tags and initializes the composite behavior families once
+the document is ready. It does not create a global object. You can also use
+ordinary HTML with `data-tlx-*` attributes and initialize only the families
+you need.
+
+For example, the CSS layer styles native form controls without replacing their
+built-in behavior:
 
 ```html
+<label for="name">Name</label>
+<input id="name" class="tx-input" name="name" required>
 <button class="tx-button" type="submit">Save</button>
 ```
 
-## Use the components
-
-For the families whose behavior plain markup cannot carry (tabs, menus,
-combobox, tree, toasts, calendar, and friends), the package ships unstyled
-behavior modules over two equivalent markup tiers.
-
-The `tlx-*` element tier is the authoring surface: behavior binds onto
-the tags, styling stays entirely yours:
+Composite controls need a behavior module. The `tlx-*` element surface is
+unregistered light DOM; the automatic entry binds it for you:
 
 ```html
-<tlx-tabs>
-  <tlx-button role="tab" data-panel="p1" aria-selected="true">First</tlx-button>
-  <tlx-button role="tab" data-panel="p2">Second</tlx-button>
+<tlx-tabs aria-label="Views">
+  <tlx-tab data-panel="overview" aria-selected="true">Overview</tlx-tab>
+  <tlx-tab data-panel="details">Details</tlx-tab>
 </tlx-tabs>
-<tlx-tab-panel id="p1">…</tlx-tab-panel>
-<tlx-tab-panel id="p2" hidden>…</tlx-tab-panel>
-
-<tlx-select name="size" aria-label="Size">
-  <tlx-option value="s">Small</tlx-option>
-  <tlx-option value="m" aria-selected="true">Medium</tlx-option>
-</tlx-select>
-
-<tlx-switch>Email me release notes</tlx-switch>
-
-<script type="module">
-  import "@toloxia-beta/primitives/elements";       // binds every tlx-* tag
-  import { initComponents } from "@toloxia-beta/primitives/components/auto";
-</script>
+<tlx-tab-panel id="overview">Overview content</tlx-tab-panel>
+<tlx-tab-panel id="details" hidden>Details content</tlx-tab-panel>
 ```
 
-```css
-/* your stylesheet: the state is inspectable, so target it directly */
-tlx-switch { display: inline-flex; }
-tlx-switch[data-state="checked"] { background: var(--tx-accent); }
-tlx-tree-item[aria-selected="true"] { font-weight: 600; }
+If you only need tabs, bind the elements and initialize that family:
+
+```ts
+import "@toloxia-beta/primitives/elements";
+import { initTabs } from "@toloxia-beta/primitives/components/tabs";
+
+initTabs();
 ```
 
-Wrappers (`tlx-button`, `tlx-switch`, …) contain a real native control,
-created if absent, used as authored if present, so keyboard, form, and
-screen-reader behavior stay native. Composites (`tlx-tree`, `tlx-menu`,
-`tlx-select`, …) get their ARIA role when the elements module binds them;
-nothing uses shadow DOM or `ElementInternals`, so the DOM you see is the
-DOM the browser sees. Tag names are kebab-case because HTML element names
-are case-insensitive: the parser lowercases every tag, so `<tlx-switch>`
-is what the DOM, DevTools, and your CSS selectors all show. Author it the
-way you would read it.
+Initializers are idempotent. Call the relevant initializer again with a new
+subtree after your router or application inserts markup. Element binding also
+observes new `tlx-*` tags, but behavior modules do not automatically initialize
+new composites. Server-side imports and initializer calls are safe and have no
+DOM effect. Initialize components in the browser after their markup exists.
 
-`tlx-button` and `tlx-input` also *hoist*, which is what lets them stand in
-for a composite's native part. `role`, `tabindex`, and the `data-value` /
-`data-panel` / `data-tlx-*` hints the behavior modules query move from the
-host onto the control inside it, so `<tlx-button role="tab">` gives you a
-real `<button role="tab">` for the tabs module to rove, focus, and announce
-— one tab stop, not two. `aria-*` moves too but keeps a mirrored copy on
-the host, so `[aria-selected]` and Tailwind's `aria-selected:` still match
-the element you wrote; focus lives on the control, so reach it with
-`focus-within:`. `id`, `class`, and `style` never move: the host stays your
-styling surface, which is why the element tier pairs panels with
-`data-panel` rather than an `id` convention.
+## CDN
 
-The native tier stays fully supported: plain HTML with ARIA roles and
-`data-tlx-*` hints works without the elements module and degrades
-gracefully without JavaScript:
+The build produces a standalone ESM entry and a combined stylesheet. After
+version `0.6.0` is published to npm and available on jsDelivr, load the pinned
+assets directly:
 
 ```html
-<div role="tablist" data-tlx-tabs>
-  <button role="tab" aria-selected="true">First</button>
-  <button role="tab">Second</button>
-</div>
+<link
+  rel="stylesheet"
+  href="https://cdn.jsdelivr.net/npm/@toloxia-beta/primitives@0.6.0/dist/cdn/style.css"
+>
+<script
+  type="module"
+  src="https://cdn.jsdelivr.net/npm/@toloxia-beta/primitives@0.6.0/dist/cdn/auto.js"
+></script>
 ```
 
-Every `init<Family>(root?)` is idempotent, so call it again after rendering
-new markup. The contract matches `@toloxia-beta/primitives-react` (ARIA state,
-`data-state="open|closed"`, `tlx:change` events), and the full family list
-with markup examples lives in the docs under Components. Styling with
-Tailwind is a first-class option: state lives in attributes, so
-`aria-pressed:` and `data-[state=open]:` variants style everything
-directly (see the Tailwind page in the docs). AI agents: read AGENTS.md.
+The CDN entry binds `tlx-*` elements and initializes the behavior families.
+Pin a version in the URL and update it deliberately. The URLs will not serve
+this release until the npm package is published and jsDelivr has picked it up.
+For individual families, configurable setup, or tree-shaken imports, use the
+package exports instead.
 
-## Use the DOM utilities
+## What's included
 
-```js
-import { announce, lockScroll, getTabbableElements } from "@toloxia-beta/primitives";
+- **Native styles:** cascade layers for design tokens, focus, motion, forced
+  colors, and native controls. Import the full stylesheet or a layer such as
+  `@toloxia-beta/primitives/style/tokens`.
+- **Composite behaviors:** opt-in modules for tabs, menus, listboxes,
+  comboboxes, trees, calendars, date pickers, toasts, and other families.
+- **DOM utilities:** live-region announcements, tabbable-element queries,
+  scroll locking, capability checks, and calendar date arithmetic.
 
-const unlock = lockScroll();            // lock the page behind an overlay
-announce("3 files uploaded", { politeness: "polite" });
-unlock();                               // restore scroll, reference-counted
-```
+Behavior state is exposed through ARIA and `data-*` attributes. Selection
+changes emit bubbling `tlx:change` events; menu activation emits
+`tlx:select`. The modules do not ship component styling. Style the markup and
+state attributes with your own CSS or Tailwind.
 
-Probe the platform (never the user agent) to choose a native path or a JS
-fallback: server-safe, each returns `false` where there is no DOM:
+## Browser support
 
-```js
-import { supportsPopover, supportsNativeDialog } from "@toloxia-beta/primitives";
-
-if (!supportsNativeDialog()) {
-  // fall back to a JS-managed modal
-}
-```
-
-Selective subpath imports are available: `@toloxia-beta/primitives/announce`,
-`@toloxia-beta/primitives/focus/tabbable`, `@toloxia-beta/primitives/dom/scroll-lock`,
-`@toloxia-beta/primitives/capabilities`, `@toloxia-beta/primitives/date`, and
-`@toloxia-beta/primitives/components` (also `…/components/<family>` and
-`…/components/auto`). The package is
-ESM, side-effect-free except for its stylesheets, and tree-shakeable.
-
-## Accessibility & browser support
-
-Native semantics first: focus rings use `:focus-visible`; motion respects
-`prefers-reduced-motion`; forced-colors and `prefers-contrast` are handled;
-direction comes from logical properties so one sheet serves RTL. Requires a
-baseline of evergreen browsers (Chrome/Edge 105+, Safari 15.4+, Firefox 121+),
-chosen for `:has`, cascade layers, `light-dark()`, and popover/dialog support.
-
-## Migration & versioning
-
-`0.4.0` is an architecture redefinition: the React primitives moved to
-`@toloxia-beta/primitives-react`. See [MIGRATION.md](./MIGRATION.md).
+The package targets modern browsers and includes no polyfills. Some features
+use browser APIs such as Popover, native dialog, and CSS anchor positioning.
+Check the required capabilities for the features you use and provide a
+fallback when your supported browsers need one. The CSS also uses cascade
+layers, logical properties, `:focus-visible`, custom properties, and
+`light-dark()`.
 
 ## Documentation
 
-- [ARCHITECTURE.md](./ARCHITECTURE.md): the native-first rule and layer boundaries.
-- [NATIVE-PATTERNS.md](./NATIVE-PATTERNS.md): what the platform gives you before any JS.
-- [MIGRATION.md](./MIGRATION.md): upgrading from 0.3.x.
-- [CHANGELOG.md](./CHANGELOG.md): release history.
+This README covers installation, browser requirements, package exports, and
+CDN use. Further project documentation is available in the repository:
 
-## License
+- [Native markup patterns](./nativePatterns.md)
+- [Architecture](./ARCHITECTURE.md)
+- [Migration guide](./MIGRATION.md)
+- [Changelog](./CHANGELOG.md)
 
-Apache-2.0.
+## Project
+
+The source repository is [toloxia/primitives](https://github.com/toloxia/primitives).
+See [CONTRIBUTING.md](./CONTRIBUTING.md) for development setup and
+[SECURITY.md](./SECURITY.md) for vulnerability reports. The package is
+licensed under [Apache-2.0](./LICENSE).

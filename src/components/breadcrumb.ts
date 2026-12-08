@@ -1,3 +1,5 @@
+import { queryIncludingRoot } from '../internal/query.ts';
+
 /**
  * Breadcrumb: the trail element. Native `<nav><ol>` already carries the
  * structure; `tlx-breadcrumb` IS the nav landmark (role stamped at
@@ -22,8 +24,9 @@
  * draws them with `li + li::before`).
  */
 
-function initBreadcrumbs(root: ParentNode = document): void {
-  for (const nav of root.querySelectorAll<HTMLElement>('tlx-breadcrumb, [data-tlx-breadcrumb]')) {
+function initBreadcrumbs(root: ParentNode | undefined = typeof document === 'undefined' ? undefined : document): void {
+  if (root === undefined) return;
+  for (const nav of queryIncludingRoot<HTMLElement>(root, 'tlx-breadcrumb, [data-tlx-breadcrumb]')) {
     if (nav.dataset.tlxBreadcrumbBound === 'true') continue;
     nav.dataset.tlxBreadcrumbBound = 'true';
     if (!nav.hasAttribute('role')) nav.setAttribute('role', 'navigation');
@@ -31,8 +34,11 @@ function initBreadcrumbs(root: ParentNode = document): void {
     // Only stamp when the author has not placed aria-current anywhere:
     // their placement is deliberate and wins.
     if (nav.querySelector('[aria-current]') !== null) continue;
-    const lastItem = nav.querySelector<HTMLElement>('li:last-child');
-    const current = lastItem?.querySelector<HTMLElement>('a, span');
+    const list = nav.querySelector<HTMLElement>('ol, ul');
+    const items = Array.from((list ?? nav).children).filter((child): child is HTMLElement => child instanceof HTMLElement && child.tagName === 'LI');
+    const lastItem = items.at(-1);
+    const current = Array.from(lastItem?.querySelectorAll<HTMLElement>('a, span') ?? [])
+      .find((candidate) => candidate.closest('li') === lastItem && candidate.closest('[aria-hidden="true"]') === null);
     current?.setAttribute('aria-current', 'page');
   }
 }

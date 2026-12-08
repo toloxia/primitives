@@ -1,3 +1,5 @@
+import { queryIncludingRoot } from '../internal/query.ts';
+
 /**
  * Switch: pointer drag for `[role="switch"]` checkboxes.
  *
@@ -61,6 +63,7 @@ function bindSwitch(input: HTMLInputElement): void {
   };
 
   input.addEventListener('pointerdown', (event) => {
+    if (input.disabled || event.button !== 0 || event.isPrimary === false || drag !== undefined) return;
     if (typeof input.setPointerCapture === 'function' && event.pointerId !== undefined) {
       try {
         input.setPointerCapture(event.pointerId);
@@ -99,6 +102,7 @@ function bindSwitch(input: HTMLInputElement): void {
     if (!dragging) return; // plain press: the native click toggles
 
     suppressClick = true;
+    input.ownerDocument.defaultView?.setTimeout(() => { suppressClick = false; }, 0);
     input.checked = progress >= 0.5;
     if (input.checked !== wasChecked) {
       input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -114,7 +118,10 @@ function bindSwitch(input: HTMLInputElement): void {
     input.checked = wasChecked;
   });
   input.addEventListener('lostpointercapture', () => {
-    if (drag !== undefined) release();
+    if (drag === undefined) return;
+    const { wasChecked } = drag;
+    release();
+    input.checked = wasChecked;
   });
 
   // After a drag the browser still dispatches the click the press began;
@@ -127,8 +134,9 @@ function bindSwitch(input: HTMLInputElement): void {
   });
 }
 
-function initSwitches(root: ParentNode = document): void {
-  for (const input of root.querySelectorAll<HTMLInputElement>(
+function initSwitches(root: ParentNode | undefined = typeof document === 'undefined' ? undefined : document): void {
+  if (root === undefined) return;
+  for (const input of queryIncludingRoot<HTMLInputElement>(root, 
     'input[type="checkbox"][role="switch"][data-tlx-switch]',
   )) {
     if (input.dataset.tlxSwitchBound === 'true') continue;

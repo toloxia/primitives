@@ -18,8 +18,10 @@ const bind = () => {
   initComponents();
 };
 
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', bind);
-} else {
-  bind();
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bind);
+  } else {
+    bind();
+  }
 }

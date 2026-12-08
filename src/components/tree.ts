@@ -1,17 +1,19 @@
+import { queryIncludingRoot } from '../internal/query.ts';
+
 /**
  * Tree: the unstyled behavior behind `[role="tree"]` markup.
  *
  * Markup contract:
  *
  * ```html
- * <ul role="tree" data-tlx-tree aria-label="Project">
- *   <li role="treeitem" aria-expanded="false">
- *     <span>src</span>
- *     <ul role="group">
- *       <li role="treeitem">main.ts</li>
- *     </ul>
- *   </li>
- * </ul>
+ * <tlx-tree aria-label="Project">
+ *   <tlx-tree-item aria-expanded="false">
+ *     src
+ *     <tlx-tree-group>
+ *       <tlx-tree-item>main.ts</tlx-tree-item>
+ *     </tlx-tree-group>
+ *   </tlx-tree-item>
+ * </tlx-tree>
  * ```
  *
  * Roving tabindex over visible tree items; Right expands (or descends into
@@ -94,9 +96,22 @@ function bindTree(tree: HTMLElement): void {
   };
 
   tree.addEventListener('keydown', (event) => {
+    if (event.defaultPrevented) return;
+    const target = event.target;
+    if ((event.altKey || event.ctrlKey || event.metaKey) &&
+      !(multi && (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'a')) return;
     const item = document.activeElement?.closest<HTMLElement>('[role="treeitem"]');
     if (item === null || item === undefined || !tree.contains(item)) return;
+    const control = target instanceof Element ? target.closest(
+      'input, textarea, select, button, a[href], [contenteditable]:not([contenteditable="false"])',
+    ) : null;
+    if (control !== null &&
+      (control !== item || control.matches('input, textarea, select, [contenteditable]:not([contenteditable="false"])'))) return;
     const key = event.key;
+    if (event.repeat && (key === 'Enter' || key === ' ')) {
+      event.preventDefault();
+      return;
+    }
     const expandable = item.getAttribute('aria-expanded') !== null;
     const expanded = item.getAttribute('aria-expanded') === 'true';
     const rtl = getComputedStyle(tree).direction === 'rtl';
@@ -105,8 +120,8 @@ function bindTree(tree: HTMLElement): void {
       event.preventDefault();
       if (expandable && !expanded) expand(item, true);
       else {
-        const child = item.querySelector<HTMLElement>('[role="group"] [role="treeitem"]');
-        if (child !== null) {
+        const child = visibleItems(tree).find((candidate) => parentItem(tree, candidate) === item);
+        if (child !== undefined) {
           syncRoving(child);
           child.focus();
         }
@@ -154,7 +169,7 @@ function bindTree(tree: HTMLElement): void {
     } else if (key === 'a' && (event.ctrlKey || event.metaKey) && multi) {
       event.preventDefault();
       for (const entry of visibleItems(tree)) entry.setAttribute('aria-selected', 'true');
-      const values = visibleItems(tree).map(itemValue);
+      const values = Array.from(tree.querySelectorAll<HTMLElement>('[role="treeitem"][aria-selected="true"]')).map(itemValue);
       tree.dataset.value = values.join(' ');
       tree.dispatchEvent(new CustomEvent('tlx:change', { bubbles: true, detail: { values } }));
     } else if (key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
@@ -168,7 +183,9 @@ function bindTree(tree: HTMLElement): void {
   });
 
   tree.addEventListener('click', (event) => {
-    const item = (event.target as Element | null)?.closest<HTMLElement>('[role="treeitem"]');
+    if (event.defaultPrevented) return;
+    const target = event.target instanceof Element ? event.target : null;
+    const item = target?.closest<HTMLElement>('[role="treeitem"]');
     if (
       item === null ||
       item === undefined ||
@@ -177,6 +194,10 @@ function bindTree(tree: HTMLElement): void {
     ) {
       return;
     }
+    const nestedControl = target?.closest(
+      'input, textarea, select, button, a[href], [contenteditable]:not([contenteditable="false"])',
+    );
+    if (nestedControl !== null && nestedControl !== undefined && nestedControl !== item && item.contains(nestedControl)) return;
     syncRoving(item);
     // The expander affordance is the author's element; clicking a subtree
     // label toggles expansion when the item is expandable and multi-select
@@ -212,8 +233,9 @@ function bindTree(tree: HTMLElement): void {
   }
 }
 
-function initTrees(root: ParentNode = document): void {
-  for (const tree of root.querySelectorAll<HTMLElement>('tlx-tree, [role="tree"][data-tlx-tree]')) {
+function initTrees(root: ParentNode | undefined = typeof document === 'undefined' ? undefined : document): void {
+  if (root === undefined) return;
+  for (const tree of queryIncludingRoot<HTMLElement>(root, 'tlx-tree, [role="tree"][data-tlx-tree]')) {
     if (tree.dataset.tlxTreeBound === 'true') continue;
     tree.dataset.tlxTreeBound = 'true';
     bindTree(tree);

@@ -1,3 +1,5 @@
+import { queryIncludingRoot } from '../internal/query.ts';
+
 /**
  * Menubar: a horizontal `[role="menubar"]` of menu triggers with roving
  * focus and Left/Right traversal, opening each trigger's menu on
@@ -7,17 +9,20 @@
  * Markup contract:
  *
  * ```html
- * <div role="menubar" data-tlx-menubar>
- *   <button data-tlx-menu-trigger popovertarget="file" aria-haspopup="menu">File</button>
- *   <button data-tlx-menu-trigger popovertarget="edit" aria-haspopup="menu">Edit</button>
- * </div>
+ * <tlx-menubar aria-label="Application">
+ *   <tlx-menubar-trigger popovertarget="file" aria-haspopup="menu">File</tlx-menubar-trigger>
+ *   <tlx-menubar-trigger popovertarget="edit" aria-haspopup="menu">Edit</tlx-menubar-trigger>
+ * </tlx-menubar>
+ * <tlx-menu id="file" popover>…</tlx-menu>
+ * <tlx-menu id="edit" popover>…</tlx-menu>
  * ```
  */
 
 import { rovingSet, togglePanel } from './shared.ts';
 
-function initMenubars(root: ParentNode = document): void {
-  for (const bar of root.querySelectorAll<HTMLElement>('tlx-menubar, [role="menubar"][data-tlx-menubar]')) {
+function initMenubars(root: ParentNode | undefined = typeof document === 'undefined' ? undefined : document): void {
+  if (root === undefined) return;
+  for (const bar of queryIncludingRoot<HTMLElement>(root, 'tlx-menubar, [role="menubar"][data-tlx-menubar]')) {
     if (bar.dataset.tlxMenubarBound === 'true') continue;
     bar.dataset.tlxMenubarBound = 'true';
 
@@ -28,10 +33,12 @@ function initMenubars(root: ParentNode = document): void {
     set.sync();
 
     bar.addEventListener('keydown', (event) => {
-      if (event.key === 'ArrowRight') {
+      if (event.defaultPrevented) return;
+      const rtl = getComputedStyle(bar).direction === 'rtl';
+      if (event.key === (rtl ? 'ArrowLeft' : 'ArrowRight')) {
         event.preventDefault();
         set.step(1);
-      } else if (event.key === 'ArrowLeft') {
+      } else if (event.key === (rtl ? 'ArrowRight' : 'ArrowLeft')) {
         event.preventDefault();
         set.step(-1);
       } else if (event.key === 'Home') {

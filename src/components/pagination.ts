@@ -1,3 +1,5 @@
+import { queryIncludingRoot } from '../internal/query.ts';
+
 /**
  * Pagination: a derived page window over a total — the list of page
  * buttons, ellipses, bound-state arrows, and the current-page state that
@@ -10,7 +12,8 @@
  * ```
  *
  * `data-total` is the page count, `data-page` the current page (1-based),
- * `data-siblings` the window on each side of the current page (default 1).
+ * `data-siblings` the window on each side of the current page (default 1,
+ * maximum 50).
  * The module renders Previous/Next buttons (inline SVG chevrons, labeled
  * for assistive tech), the first and last page, the sibling window, and
  * ellipsis spans where pages are skipped. The active button carries
@@ -24,6 +27,7 @@
  */
 
 const DEFAULT_SIBLINGS = 1;
+const MAX_SIBLINGS = 50;
 
 function chevron(direction: 'prev' | 'next'): string {
   const path = direction === 'prev' ? 'M10 3 5 8l5 5' : 'm6 3 5 5-5 5';
@@ -32,29 +36,33 @@ function chevron(direction: 'prev' | 'next'): string {
 
 /** Pages to render: first, last, and the sibling window, gaps > 1 become ellipses. */
 export function pageWindow(page: number, total: number, siblings: number): Array<number | 'ellipsis'> {
-  const clamp = (value: number) => Math.min(Math.max(value, 1), total);
-  const wanted = new Set<number>([1, total, ...Array.from({ length: siblings * 2 + 1 }, (_, i) => clamp(page - siblings + i))]);
-  const pages = [...wanted].filter((value) => value >= 1 && value <= total).sort((a, b) => a - b);
+  const safeInteger = (value: number) => Number.isNaN(value) ? 0 : Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(value)));
+  total = safeInteger(total);
+  page = Math.max(1, safeInteger(page));
+  siblings = Math.min(MAX_SIBLINGS, safeInteger(siblings));
+  if (total === 0) return [];
+  page = Math.min(page, total);
+  const slots = siblings * 2 + 5;
+  if (total <= slots) return Array.from({ length: total }, (_, index) => index + 1);
 
-  const out: Array<number | 'ellipsis'> = [];
-  let previous = 0;
-  for (const value of pages) {
-    if (previous !== 0 && value - previous > 1) {
-      // A one-page gap is cheaper to show than to ellipsize: "3 4 5" beats
-      // "3 ... 5", and small totals never collapse.
-      if (value - previous > 2) out.push('ellipsis');
-      else out.push(previous + 1);
-    }
-    out.push(value);
-    previous = value;
+  // Keep the same number of slots at the bounds and in the middle.
+  // This prevents the next control jumping as the window changes.
+  if (page <= siblings + 3) {
+    return [...Array.from({ length: slots - 2 }, (_, index) => index + 1), 'ellipsis', total];
   }
+  if (page >= total - siblings - 2) {
+    return [1, 'ellipsis', ...Array.from({ length: slots - 2 }, (_, index) => total - (slots - 3) + index)];
+  }
+  const out: Array<number | 'ellipsis'> = [1, 'ellipsis'];
+  for (let value = page - siblings; value <= page + siblings; value += 1) out.push(value);
+  out.push('ellipsis', total);
   return out;
 }
 
 function parseAttribute(element: HTMLElement, name: string, fallback: number): number {
   const raw = element.getAttribute(name);
   const value = raw === null ? Number.NaN : Number.parseInt(raw, 10);
-  return Number.isFinite(value) ? value : fallback;
+  return Number.isFinite(value) ? Math.min(Number.MAX_SAFE_INTEGER, value) : fallback;
 }
 
 function renderPager(host: HTMLElement): void {
@@ -67,6 +75,16 @@ function renderPager(host: HTMLElement): void {
   if (host.dataset.page !== String(page)) host.dataset.page = String(page);
 
   const doc = host.ownerDocument;
+  const focused = doc.activeElement instanceof HTMLElement && host.contains(doc.activeElement)
+    ? doc.activeElement
+    : null;
+  const focusSelector = focused?.hasAttribute('data-tlx-pagination-prev')
+    ? '[data-tlx-pagination-prev]'
+    : focused?.hasAttribute('data-tlx-pagination-next')
+      ? '[data-tlx-pagination-next]'
+      : focused?.hasAttribute('data-tlx-pagination-page')
+        ? `[data-tlx-pagination-page="${focused.getAttribute('data-tlx-pagination-page')}"]`
+        : null;
 
   const prev = doc.createElement('button');
   prev.type = 'button';
@@ -82,10 +100,14 @@ function renderPager(host: HTMLElement): void {
   next.disabled = page >= total;
   next.innerHTML = chevron('next');
 
+  const slotWidth = `${Math.max(3, String(total).length + 1)}ch`;
   host.replaceChildren(prev);
   for (const entry of pageWindow(page, total, siblings)) {
     if (entry === 'ellipsis') {
       const ellipsis = doc.createElement('span');
+      ellipsis.style.display = 'inline-block';
+      ellipsis.style.width = slotWidth;
+      ellipsis.style.textAlign = 'center';
       ellipsis.setAttribute('data-tlx-pagination-ellipsis', '');
       ellipsis.setAttribute('aria-hidden', 'true');
       ellipsis.textContent = '…';
@@ -98,20 +120,41 @@ function renderPager(host: HTMLElement): void {
     button.setAttribute('aria-label', `Page ${entry}`);
     if (entry === page) button.setAttribute('aria-current', 'page');
     button.textContent = String(entry);
+    button.style.boxSizing = 'border-box';
+    button.style.width = slotWidth;
     host.append(button);
   }
   host.append(next);
+  if (focusSelector !== null) {
+    const replacement = host.querySelector<HTMLButtonElement>(focusSelector);
+    const fallback = host.querySelector<HTMLButtonElement>('[aria-current="page"]');
+    (replacement !== null && !replacement.disabled ? replacement : fallback)?.focus();
+  }
 }
 
-function initPaginations(root: ParentNode = document): void {
-  for (const host of root.querySelectorAll<HTMLElement>('tlx-pagination, [data-tlx-pagination]')) {
+function initPaginations(root: ParentNode | undefined = typeof document === 'undefined' ? undefined : document): void {
+  if (root === undefined) return;
+  for (const host of queryIncludingRoot<HTMLElement>(root, 'tlx-pagination, [data-tlx-pagination]')) {
     if (host.dataset.tlxPaginationBound === 'true') continue;
     host.dataset.tlxPaginationBound = 'true';
+
+    const state = () => {
+      const total = Math.max(1, parseAttribute(host, 'data-total', 1));
+      const page = Math.min(Math.max(1, parseAttribute(host, 'data-page', 1)), total);
+      const siblings = Math.max(0, parseAttribute(host, 'data-siblings', DEFAULT_SIBLINGS));
+      return { page, key: JSON.stringify([total, page, siblings]) };
+    };
+    let renderedKey = '';
+    const render = () => {
+      const { key } = state();
+      renderPager(host);
+      renderedKey = key;
+    };
 
     const notify = (page: number) => {
       if (host.dataset.page === String(page)) return;
       host.dataset.page = String(page);
-      renderPager(host);
+      render();
       host.dispatchEvent(new CustomEvent('tlx:change', { detail: { page }, bubbles: true, composed: true }));
     };
 
@@ -130,10 +173,13 @@ function initPaginations(root: ParentNode = document): void {
     });
 
     // External drivers (a router setting data-page) re-render the window.
-    const observer = new MutationObserver(() => renderPager(host));
+    const observer = new MutationObserver(() => {
+      const { page, key } = state();
+      if (key !== renderedKey || host.dataset.page !== String(page)) render();
+    });
     observer.observe(host, { attributes: true, attributeFilter: ['data-page', 'data-total', 'data-siblings'] });
 
-    renderPager(host);
+    render();
   }
 }
 

@@ -5,3 +5,26 @@ coverage/
 .DS_Store
 .pack/
 .fallow/
+
+# Local assistant instructions, settings, and session artifacts
+.agents/
+.ai/
+.claude/
+.codex/
+.continue/
+.cursor/
+.gemini/
+.opencode/
+.windsurf/
+.aider*
+.clinerules
+.cursorrules
+.mcp.json
+AGENTS.md
+CLAUDE.md
+CODEX.md
+GEMINI.md
+.github/copilot-instructions.md
+.github/agents/
+.github/instructions/
+.github/prompts/

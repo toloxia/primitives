@@ -23,6 +23,14 @@ describe('breadcrumb', () => {
     expect(document.querySelector('li:last-child span')!.hasAttribute('aria-current')).toBe(false);
   });
 
+  it('marks the last top-level crumb instead of a nested list item or decorative separator', () => {
+    document.body.innerHTML = '<tlx-breadcrumb><ol><li><a href="/">Home</a><ul><li><span>Nested</span></li></ul></li><li><span aria-hidden="true">/</span><a href="/here">Here</a></li></ol></tlx-breadcrumb>';
+    initBreadcrumbs();
+    expect(document.querySelector('a[href="/here"]')!.getAttribute('aria-current')).toBe('page');
+    expect(document.querySelector('span[aria-hidden]')!.hasAttribute('aria-current')).toBe(false);
+    expect(document.querySelector('ul span')!.hasAttribute('aria-current')).toBe(false);
+  });
+
   it('is idempotent per element', () => {
     document.body.innerHTML =
       '<tlx-breadcrumb><ol><li><span>Here</span></li></ol></tlx-breadcrumb>';

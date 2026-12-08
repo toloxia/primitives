@@ -1,3 +1,5 @@
+import { queryIncludingRoot } from '../internal/query.ts';
+
 /**
  * Toolbar: one tab stop for a row (or column) of controls.
  *
@@ -5,8 +7,8 @@
  *
  * ```html
  * <tlx-toolbar aria-label="Formatting">
- *   <button type="button" data-value="bold">Bold</button>
- *   <button type="button" data-value="italic">Italic</button>
+ *   <tlx-toolbar-item data-value="bold">Bold</tlx-toolbar-item>
+ *   <tlx-toolbar-item data-value="italic">Italic</tlx-toolbar-item>
  *   <input type="text" aria-label="Font size" />
  * </tlx-toolbar>
  * ```
@@ -25,17 +27,26 @@ import { rovingSet } from './shared.ts';
 
 const FOCUSABLE =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), ' +
-  'textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  'textarea:not([disabled]), [tabindex]:not([role="option"])';
 
-function initToolbars(root: ParentNode = document): void {
-  for (const toolbar of root.querySelectorAll<HTMLElement>('tlx-toolbar, [role="toolbar"][data-tlx-toolbar]')) {
+function initToolbars(root: ParentNode | undefined = typeof document === 'undefined' ? undefined : document): void {
+  if (root === undefined) return;
+  for (const toolbar of queryIncludingRoot<HTMLElement>(root, 'tlx-toolbar, [role="toolbar"][data-tlx-toolbar]')) {
     if (toolbar.dataset.tlxToolbarBound === 'true') continue;
     toolbar.dataset.tlxToolbarBound = 'true';
 
     const set = rovingSet(toolbar, FOCUSABLE);
     set.sync();
 
+    toolbar.addEventListener('focusin', (event) => {
+      const items = set.items();
+      const focused = event.target;
+      if (!(focused instanceof HTMLElement) || !items.includes(focused)) return;
+      for (const item of items) item.tabIndex = item === focused ? 0 : -1;
+    });
+
     toolbar.addEventListener('keydown', (event) => {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
       const key = event.key;
       const vertical = toolbar.dataset.tlxOrientation === 'vertical';
       const rtl = getComputedStyle(toolbar).direction === 'rtl';

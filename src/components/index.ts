@@ -29,7 +29,7 @@
  *
  * Families whose browser-native markup already carries the behavior
  * (`<details>`, `<dialog>`, `[popover]`, native controls) need no module
- * here; see NATIVE-PATTERNS.md.
+ * here; see nativePatterns.md.
  *
  * @packageDocumentation
  */
@@ -39,15 +39,15 @@ import { initBreadcrumbs } from './breadcrumb.ts';
 import { initCalendars } from './calendar.ts';
 import { initCarousels } from './carousel.ts';
 import { initComboboxes } from './combobox.ts';
-import { initContextMenus } from './context-menu.ts';
+import { initContextMenus } from './contextMenu.ts';
 import { initDrawers } from './drawer.ts';
-import { initDatePickers } from './date-picker.ts';
-import { initFileFields } from './file-field.ts';
+import { initDatePickers } from './datePicker.ts';
+import { initFileFields } from './fileField.ts';
 import { initListboxes } from './listbox.ts';
 import { initMenus } from './menu.ts';
 import { initMenubars } from './menubar.ts';
-import { initNavigationMenus } from './navigation-menu.ts';
-import { initOtp } from './input-otp.ts';
+import { initNavigationMenus } from './navigationMenu.ts';
+import { initOtp } from './inputOtp.ts';
 import { initPaginations } from './pagination.ts';
 import { initResizables } from './resizable.ts';
 import { initSelects } from './select.ts';
@@ -55,7 +55,7 @@ import { initSwitches } from './switch.ts';
 import { initTabs } from './tabs.ts';
 import { initToasters } from './toast.ts';
 import { initToggles } from './toggle.ts';
-import { initToggleGroups } from './toggle-group.ts';
+import { initToggleGroups } from './toggleGroup.ts';
 import { initToolbars } from './toolbar.ts';
 import { initTooltips } from './tooltip.ts';
 import { initTrees } from './tree.ts';
@@ -97,7 +97,8 @@ export {
  * Wire every family once. Idempotent per element: already-bound parts are
  * skipped, so calling again after injecting markup only binds the new nodes.
  */
-export function initComponents(root: ParentNode = document): void {
+export function initComponents(root: ParentNode | undefined = typeof document === 'undefined' ? undefined : document): void {
+  if (root === undefined) return;
   initAccordions(root);
   initBreadcrumbs(root);
   initCarousels(root);
@@ -117,9 +118,9 @@ export function initComponents(root: ParentNode = document): void {
   initPaginations(root);
   initToggles(root);
   initToggleGroups(root);
+  initSelects(root);
   initToolbars(root);
   initTooltips(root);
-  initSelects(root);
   initResizables(root);
   initSwitches(root);
   initFileFields(root);

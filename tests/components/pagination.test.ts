@@ -5,10 +5,51 @@ import { initPaginations, pageWindow } from '@primitives/components/pagination';
 describe('pagination', () => {
   it('builds a window with ellipses where pages are skipped', () => {
     expect(pageWindow(5, 12, 1)).toEqual([1, 'ellipsis', 4, 5, 6, 'ellipsis', 12]);
-    expect(pageWindow(1, 12, 1)).toEqual([1, 2, 'ellipsis', 12]);
-    expect(pageWindow(2, 12, 1)).toEqual([1, 2, 3, 'ellipsis', 12]);
-    expect(pageWindow(12, 12, 1)).toEqual([1, 'ellipsis', 11, 12]);
+    expect(pageWindow(1, 12, 1)).toEqual([1, 2, 3, 4, 5, 'ellipsis', 12]);
+    expect(pageWindow(2, 12, 1)).toEqual([1, 2, 3, 4, 5, 'ellipsis', 12]);
+    expect(pageWindow(12, 12, 1)).toEqual([1, 'ellipsis', 8, 9, 10, 11, 12]);
     expect(pageWindow(3, 3, 1)).toEqual([1, 2, 3]);
+  });
+
+  it('keeps the window and slot widths constant as pages change', () => {
+    for (const siblings of [0, 1, 2]) {
+      const lengths = Array.from({ length: 20 }, (_, index) => pageWindow(index + 1, 20, siblings).length);
+      expect(new Set(lengths).size).toBe(1);
+    }
+    document.body.innerHTML = '<tlx-pagination data-total="99" data-page="1"></tlx-pagination>';
+    const host = document.querySelector<HTMLElement>('tlx-pagination')!;
+    initPaginations();
+    const widths = () => [...host.querySelectorAll<HTMLElement>('[data-tlx-pagination-page], [data-tlx-pagination-ellipsis]')].map(slot => slot.style.width);
+    expect(new Set(widths()).size).toBe(1);
+    host.querySelector<HTMLButtonElement>('[data-tlx-pagination-page="5"]')!.click();
+    expect(new Set(widths()).size).toBe(1);
+    expect(widths()).toHaveLength(7);
+  });
+
+  it('bounds a large sibling request to the number of pages', () => {
+    expect(pageWindow(2, 3, 2 ** 32)).toEqual([1, 2, 3]);
+    expect(pageWindow(Infinity, Infinity, 1)).toEqual([1, 'ellipsis', Number.MAX_SAFE_INTEGER - 4, Number.MAX_SAFE_INTEGER - 3, Number.MAX_SAFE_INTEGER - 2, Number.MAX_SAFE_INTEGER - 1, Number.MAX_SAFE_INTEGER]);
+  });
+
+  it('limits the window when a large total and sibling count are requested', () => {
+    const pages = pageWindow(2500, 5000, 5000);
+    expect(pages.length).toBeLessThanOrEqual(105);
+    expect(pages).toContain(2500);
+    expect(pages[0]).toBe(1);
+    expect(pages[pages.length - 1]).toBe(5000);
+  });
+
+  it('bounds extreme inputs for both pageWindow and rendered buttons', () => {
+    const pages = pageWindow(4503599627370495, Number.MAX_SAFE_INTEGER, Infinity);
+    expect(pages.length).toBeLessThanOrEqual(105);
+    expect(pages).toContain(4503599627370495);
+    expect(pages[pages.length - 1]).toBe(Number.MAX_SAFE_INTEGER);
+
+    document.body.innerHTML = '<tlx-pagination data-total="9007199254740991" data-page="4503599627370495" data-siblings="9007199254740991"></tlx-pagination>';
+    initPaginations();
+    const host = document.querySelector<HTMLElement>('tlx-pagination')!;
+    expect(host.querySelectorAll('[data-tlx-pagination-page]').length).toBeLessThanOrEqual(103);
+    expect(host.querySelector('[aria-current="page"]')?.textContent).toBe('4503599627370495');
   });
 
   it('renders buttons and ellipses with current-page state', () => {
@@ -88,7 +129,6 @@ describe('pagination', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(host.querySelector('[aria-current="page"]')!.textContent).toBe('9');
     const pages = [...host.querySelectorAll('[data-tlx-pagination-page]')].map((b) => b.textContent);
-    // A one-page gap renders the page, never an ellipsis.
     expect(pages).toEqual(['1', '8', '9', '10', '11', '12']);
   });
 
@@ -103,8 +143,47 @@ describe('pagination', () => {
 
     host.querySelector<HTMLElement>('[data-tlx-pagination-page="6"]')!.click();
     expect(host.dataset.page).toBe('6');
-    // Page 6 of 9: the trailing gap is a single page (8), so it renders
-    // instead of ellipsizing: 1 ... 5 6 7 8 9 = six page buttons.
     expect(host.querySelectorAll('[data-tlx-pagination-page]').length).toBe(6);
   });
+  it('preserves keyboard focus across navigation and observer updates', async () => {
+    document.body.innerHTML = '<tlx-pagination data-total="4" data-page="2"></tlx-pagination>';
+    const host = document.querySelector<HTMLElement>('tlx-pagination')!;
+    initPaginations();
+    const next = host.querySelector<HTMLButtonElement>('[data-tlx-pagination-next]')!;
+    next.focus();
+    next.click();
+    expect(document.activeElement).toBe(host.querySelector('[data-tlx-pagination-next]'));
+    await Promise.resolve();
+    expect(document.activeElement).toBe(host.querySelector('[data-tlx-pagination-next]'));
+    (document.activeElement as HTMLButtonElement).click();
+    expect(document.activeElement).toBe(host.querySelector('[data-tlx-pagination-page="4"]'));
+  });
+
+  it('does not replace buttons twice for a single page change', async () => {
+    document.body.innerHTML = '<tlx-pagination data-total="4" data-page="2"></tlx-pagination>';
+    const host = document.querySelector<HTMLElement>('tlx-pagination')!;
+    initPaginations();
+    host.querySelector<HTMLButtonElement>('[data-tlx-pagination-next]')!.click();
+    const current = host.querySelector('[aria-current="page"]');
+    await Promise.resolve();
+    expect(host.querySelector('[aria-current="page"]')).toBe(current);
+    expect(current?.textContent).toBe('3');
+  });
+
+  it('still renders external changes made during focus restoration', async () => {
+    document.body.innerHTML = '<tlx-pagination data-total="4" data-page="2"></tlx-pagination>';
+    const host = document.querySelector<HTMLElement>('tlx-pagination')!;
+    initPaginations();
+    const next = host.querySelector<HTMLButtonElement>('[data-tlx-pagination-next]')!;
+    next.focus();
+    host.addEventListener('focusin', () => {
+      if (host.dataset.page === '3') host.dataset.total = '2';
+    });
+    next.click();
+    await Promise.resolve();
+    expect(host.dataset.page).toBe('2');
+    expect(host.querySelector('[aria-current="page"]')?.textContent).toBe('2');
+  });
+
 });
+

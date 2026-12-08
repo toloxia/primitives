@@ -111,4 +111,29 @@ describe('switch', () => {
     expect(input.checked).toBe(false);
     expect(changes).toHaveLength(1);
   });
+  it('restores the original value when pointer capture is lost during a drag', () => {
+    const input = fixture();
+    initSwitches();
+    input.getBoundingClientRect = () => ({ left: 100, width: 40 } as DOMRect);
+    input.dispatchEvent(pointer('pointerdown', 104));
+    input.dispatchEvent(pointer('pointermove', 130));
+    input.dispatchEvent(pointer('lostpointercapture', 130));
+    expect(input.checked).toBe(false);
+    expect(input.hasAttribute('data-tlx-dragging')).toBe(false);
+  });
+
+  it('does not drag when disabled or on a secondary mouse button', () => {
+    const input = fixture();
+    initSwitches();
+    input.getBoundingClientRect = () => ({ left: 100, width: 40 } as DOMRect);
+    input.disabled = true;
+    input.dispatchEvent(pointer('pointerdown', 104));
+    input.dispatchEvent(pointer('pointermove', 130));
+    expect(input.checked).toBe(false);
+    input.disabled = false;
+    input.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 2, clientX: 104 }));
+    input.dispatchEvent(pointer('pointermove', 130));
+    expect(input.checked).toBe(false);
+  });
+
 });

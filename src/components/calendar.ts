@@ -1,3 +1,5 @@
+import { queryIncludingRoot } from '../internal/query.ts';
+
 /**
  * Calendar: unstyled month-grid behavior over `[role="grid"]` markup,
  * powered by the package's pure date math.
@@ -5,16 +7,14 @@
  * Markup contract:
  *
  * ```html
- * <div data-tlx-calendar data-value="2026-10-03">
+ * <tlx-calendar data-value="2026-10-03">
  *   <div class="head">
- *     <button type="button" data-tlx-prev aria-label="Previous month">‹</button>
- *     <span data-tlx-month-label>October 2026</span>
- *     <button type="button" data-tlx-next aria-label="Next month">›</button>
+ *     <tlx-calendar-prev aria-label="Previous month">‹</tlx-calendar-prev>
+ *     <tlx-calendar-month-label>October 2026</tlx-calendar-month-label>
+ *     <tlx-calendar-next aria-label="Next month">›</tlx-calendar-next>
  *   </div>
- *   <table role="grid" data-tlx-grid>
- *     <thead><tr><th>M</th>…</tr></thead>
- *   </table>
- * </div>
+ *   <tlx-calendar-grid><thead><tr><th>M</th>…</tr></thead></tlx-calendar-grid>
+ * </tlx-calendar>
  * ```
  *
  * `renderMonth` rebuilds the grid body (the author keeps the weekday header
@@ -34,21 +34,25 @@ import {
   toCalendarDate,
   toISODate,
   type CalendarDate,
-} from '../date/date-math.ts';
-
-export interface CalendarParts {
-  root: HTMLElement;
-  grid: HTMLElement;
-  label: HTMLElement;
-  month: CalendarDate;
-}
+} from '../date/dateMath.ts';
+import type { CalendarParts } from '../interfaces/components/calendar.ts';
 
 /** The Monday-based week the package standardizes on. */
 const WEEK_STARTS_ON = 1;
 
 const MONTH_NAMES = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
 ];
 
 const calendarParts = new WeakMap<HTMLElement, CalendarParts>();
@@ -157,18 +161,26 @@ export function createCalendar(root: HTMLElement): CalendarParts {
     renderMonth(parts);
   });
 
-  grid.addEventListener('click', (event) => {
+  grid.addEventListener('click', event => {
     const cell = (event.target as Element | null)?.closest<HTMLElement>('[data-tlx-date]');
     if (cell?.dataset.tlxDate !== undefined) {
       commit(parts, parseISODate(cell.dataset.tlxDate) ?? parts.month, 'commit');
     }
   });
 
-  grid.addEventListener('keydown', (event) => {
+  grid.addEventListener('keydown', event => {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
     const rtl = getComputedStyle(grid).direction === 'rtl';
-    const current =
-      parseISODate(root.dataset.value ?? '') ??
-      { year: parts.month.year, month: parts.month.month, day: 1 };
+    const target =
+      event.target instanceof Element ? event.target.closest<HTMLElement>('[data-tlx-date]') : null;
+    const current = parseISODate(
+      target !== null && grid.contains(target) ? (target.dataset.tlxDate ?? '') : '',
+    ) ??
+      parseISODate(root.dataset.value ?? '') ?? {
+        year: parts.month.year,
+        month: parts.month.month,
+        day: 1,
+      };
     const key = event.key;
 
     if (key === 'Enter' || key === ' ') {
@@ -181,7 +193,8 @@ export function createCalendar(root: HTMLElement): CalendarParts {
       // Week start / week end relative to the current day.
       event.preventDefault();
       const offset = dayOfWeek(current);
-      const delta = key === 'Home' ? -((offset - WEEK_STARTS_ON + 7) % 7) : (7 - ((offset - WEEK_STARTS_ON + 7) % 7)) % 7;
+      const positionInWeek = (offset - WEEK_STARTS_ON + 7) % 7;
+      const delta = key === 'Home' ? -positionInWeek : 6 - positionInWeek;
       commit(parts, addDays(current, delta));
       focusCell(grid, root.dataset.value ?? '');
       return;
@@ -190,9 +203,8 @@ export function createCalendar(root: HTMLElement): CalendarParts {
       // Month walk without moving the day (clamped to the month's length);
       // Shift walks years.
       event.preventDefault();
-      const years = event.shiftKey ? (key === 'PageUp' ? -1 : 1) : 0;
-      const months = key === 'PageUp' ? -1 : 1;
-      const target = addMonths({ ...current, day: 1 }, months + years * 12);
+      const direction = key === 'PageUp' ? -1 : 1;
+      const target = addMonths({ ...current, day: 1 }, direction * (event.shiftKey ? 12 : 1));
       const clamped = {
         ...target,
         day: Math.min(current.day, daysInMonth(target.year, target.month)),
@@ -224,8 +236,14 @@ function focusCell(grid: HTMLElement, iso: string): void {
   grid.querySelector<HTMLElement>(`[data-tlx-date="${iso}"]`)?.focus();
 }
 
-function initCalendars(root: ParentNode = document): void {
-  for (const element of root.querySelectorAll<HTMLElement>('tlx-calendar, [data-tlx-calendar]')) {
+function initCalendars(
+  root: ParentNode | undefined = typeof document === 'undefined' ? undefined : document,
+): void {
+  if (root === undefined) return;
+  for (const element of queryIncludingRoot<HTMLElement>(
+    root,
+    'tlx-calendar, [data-tlx-calendar]',
+  )) {
     if (element.dataset.tlxCalendarBound === 'true') continue;
     element.dataset.tlxCalendarBound = 'true';
     createCalendar(element);
@@ -233,3 +251,5 @@ function initCalendars(root: ParentNode = document): void {
 }
 
 export { initCalendars };
+
+export type { CalendarParts } from '../interfaces/components/calendar.ts';

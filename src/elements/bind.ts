@@ -356,8 +356,15 @@ function bindHostLabels(host: HTMLElement, control: HTMLElement): void {
   for (const label of labels) {
     if (labelClicks.has(label)) continue;
     labelClicks.add(label);
-    label.addEventListener('click', () => {
-      if (!control.contains(host.ownerDocument.activeElement)) control.focus();
+    label.addEventListener('click', (event) => {
+      if (event.defaultPrevented || (event.target instanceof Element &&
+        event.target.closest('a[href], button, input, select, textarea') !== null)) return;
+      const current = wrapperRuntimes.get(host)?.control;
+      if (current === null || current === undefined || current.matches(':disabled')) return;
+      current.focus();
+      if (current instanceof HTMLInputElement && (current.type === 'checkbox' || current.type === 'radio')) {
+        current.click();
+      }
     });
   }
 }
@@ -486,8 +493,8 @@ function observeDocument(doc: Document): void {
  * markup, a second call (or the observer itself) binds only the new
  * nodes.
  */
-function initTlxElements(root: ParentNode = document): void {
-  if (!canUseDOM) return;
+function initTlxElements(root: ParentNode | undefined = typeof document === 'undefined' ? undefined : document): void {
+  if (!canUseDOM || root === undefined) return;
   scan(root);
   const doc = root instanceof Document ? root : root.ownerDocument;
   if (doc !== null) observeDocument(doc);

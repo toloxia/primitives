@@ -1,7 +1,7 @@
 {
   "name": "@toloxia-beta/primitives",
   "version": "0.6.0",
-  "description": "Framework-neutral web platform layer for the Toloxia UI ecosystem: CSS tokens and native-control styling plus minimal, dependency-free DOM utilities. No React, no Next.js.",
+  "description": "Framework-neutral HTML, CSS, and DOM primitives with optional styles and accessible interaction behaviors.",
   "keywords": [
     "css",
     "design-tokens",
@@ -14,11 +14,11 @@
   ],
   "license": "Apache-2.0",
   "type": "module",
+  "packageManager": "pnpm@12.29.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/toloxia/primitives.git"
   },
-  "homepage": "https://toloxia.tech",
   "bugs": {
     "url": "https://github.com/toloxia/primitives/issues"
   },
@@ -27,7 +27,9 @@
   },
   "sideEffects": [
     "./dist/style/*.css",
-    "./dist/elements/index.js"
+    "./dist/elements/index.js",
+    "./dist/components/auto.js",
+    "./dist/cdn/auto.js"
   ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -47,10 +49,15 @@
       "import": "./dist/focus/tabbable.js",
       "default": "./dist/focus/tabbable.js"
     },
+    "./dom/scrollLock": {
+      "types": "./dist/dom/scrollLock.d.ts",
+      "import": "./dist/dom/scrollLock.js",
+      "default": "./dist/dom/scrollLock.js"
+    },
     "./dom/scroll-lock": {
-      "types": "./dist/dom/scroll-lock.d.ts",
-      "import": "./dist/dom/scroll-lock.js",
-      "default": "./dist/dom/scroll-lock.js"
+      "types": "./dist/dom/scrollLock.d.ts",
+      "import": "./dist/dom/scrollLock.js",
+      "default": "./dist/dom/scrollLock.js"
     },
     "./capabilities": {
       "types": "./dist/dom/capabilities.d.ts",
@@ -72,32 +79,68 @@
       "import": "./dist/components/auto.js",
       "default": "./dist/components/auto.js"
     },
+    "./components/context-menu": {
+      "types": "./dist/components/contextMenu.d.ts",
+      "import": "./dist/components/contextMenu.js",
+      "default": "./dist/components/contextMenu.js"
+    },
+    "./components/date-picker": {
+      "types": "./dist/components/datePicker.d.ts",
+      "import": "./dist/components/datePicker.js",
+      "default": "./dist/components/datePicker.js"
+    },
+    "./components/file-field": {
+      "types": "./dist/components/fileField.d.ts",
+      "import": "./dist/components/fileField.js",
+      "default": "./dist/components/fileField.js"
+    },
+    "./components/input-otp": {
+      "types": "./dist/components/inputOtp.d.ts",
+      "import": "./dist/components/inputOtp.js",
+      "default": "./dist/components/inputOtp.js"
+    },
+    "./components/navigation-menu": {
+      "types": "./dist/components/navigationMenu.d.ts",
+      "import": "./dist/components/navigationMenu.js",
+      "default": "./dist/components/navigationMenu.js"
+    },
+    "./components/toggle-group": {
+      "types": "./dist/components/toggleGroup.d.ts",
+      "import": "./dist/components/toggleGroup.js",
+      "default": "./dist/components/toggleGroup.js"
+    },
     "./components/*": {
       "types": "./dist/components/*.d.ts",
       "import": "./dist/components/*.js",
       "default": "./dist/components/*.js"
     },
     "./date": {
-      "types": "./dist/date/date-math.d.ts",
-      "import": "./dist/date/date-math.js",
-      "default": "./dist/date/date-math.js"
+      "types": "./dist/date/dateMath.d.ts",
+      "import": "./dist/date/dateMath.js",
+      "default": "./dist/date/dateMath.js"
     },
     "./style": "./dist/style/index.css",
+    "./style/forced-colors": "./dist/style/forcedColors.css",
+    "./style/native-controls": "./dist/style/nativeControls.css",
     "./style/*": "./dist/style/*.css",
+    "./cdn/auto": "./dist/cdn/auto.js",
+    "./cdn/style": "./dist/cdn/style.css",
     "./package.json": "./package.json"
   },
   "files": [
     "dist",
-    "AGENTS.md",
     "README.md",
     "ARCHITECTURE.md",
-    "NATIVE-PATTERNS.md",
+    "nativePatterns.md",
     "MIGRATION.md",
     "CHANGELOG.md",
+    "CONTRIBUTING.md",
+    "SECURITY.md",
     "LICENSE"
   ],
   "scripts": {
-    "build": "tsc && tsc-alias -p tsconfig.json && node scripts/copy-css.mts",
+    "build": "tsc && tsc-alias -p tsconfig.json && node scripts/copyCss.mts && node scripts/buildCdn.mts",
+    "prepack": "node scripts/clean.mts --dist-only && pnpm run build",
     "dev": "tsc --watch",
     "fallow": "fallow audit",
     "lint": "oxlint .",
@@ -109,20 +152,20 @@
   },
   "dependencies": {},
   "devDependencies": {
-    "@testing-library/dom": "^10.4.1",
-    "@toloxia/oxlint-config": "workspace:*",
-    "@toloxia/typescript-config": "workspace:*",
-    "@vitest/coverage-v8": "^5.0.0",
+    "@testing-library/dom": "^10.4.2",
+    "@toloxia/oxlint-config": "file:tooling/oxlintConfig",
+    "@toloxia/typescript-config": "file:tooling/typescriptConfig",
+    "@vitest/coverage-v8": "^5.1.2",
     "esbuild": "^0.28.2",
-    "fallow": "^3.25.0",
-    "jsdom": "^30.0.1",
-    "oxlint": "^1.82.0",
-    "prettier": "^3.9.6",
-    "tsc-alias": "^1.9.5",
+    "fallow": "^3.58.0",
+    "jsdom": "31.3.0",
+    "oxlint": "^1.98.0",
+    "prettier": "^3.10.3",
+    "tsc-alias": "^1.9.12",
     "typescript": "~7.0.2",
-    "vitest": "^5.0.0"
+    "vitest": "^5.1.2"
   },
   "engines": {
-    "node": ">=24.0.0"
+    "node": "^24.15.0 || >=26.0.0"
   }
 }

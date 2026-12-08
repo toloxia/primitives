@@ -1,9 +1,48 @@
-# Changelog: @toloxia-beta/primitives
+# Changelog
 
-All notable changes to this package are documented here. This changelog
-begins with the initial audited state.
+Changes to `@toloxia-beta/primitives`, newest first.
 
 ## 0.6.0 (unreleased)
+
+- **Changed:** prepared the beta release as `@toloxia-beta/primitives@0.6.0`, with the source repository at `github.com/toloxia/primitives`.
+- **Changed:** source, test, and build filenames use camelCase. Existing published kebab-case package subpaths remain available as aliases.
+- **Changed:** updated development dependencies to current stable releases and pinned pnpm 12.29.0; contributor setup uses the same package-manager version.
+- **Changed:** popup fixtures reflect the DOM emulator's hidden popover behavior.
+- **Fixed:** changing from automatic to a fixed theme removes the system-theme listener, and `autoInit: true` clears a previous opt-out.
+- **Added:** standalone `dist/cdn/auto.js` and `dist/cdn/style.css` assets for CDN or self-hosted use.
+- **Fixed:** editing a combobox clears its previous selection; date pickers can bind after their required parts arrive, and drawer IDs containing quotes are supported.
+- **Fixed:** manual tabs restore the selected tab on re-entry, cancelled and disabled activations are ignored, and pagination avoids a duplicate render after page changes.
+- **Fixed:** tree activation does not repeat while a key is held, and button-based tree items support keyboard navigation.
+
+- **Changed:** pagination limits sibling windows to 50 pages per side to bound rendering work.
+- **Fixed:** menu, context-menu, and navigation-menu triggers bind when their panels arrive later.
+- **Fixed:** carousel controls scroll only their own strip, nested tree controls do not activate their parent, and calendar End and modified navigation keys follow their intended behavior.
+- **Fixed:** combobox filtering preserves authored hidden options, and initial keyboard navigation keeps the active option when the popup opens.
+- **Fixed:** folded notifications are inert, focused notifications stay accessible, and child transitions no longer prematurely remove a dismissing toast.
+- **Fixed:** comboboxes, file fields, and OTP inputs bind when their controls arrive after the host. OTP state also follows prefilled values and form resets.
+- **Fixed:** external labels activate wrapped checkboxes and radios, and custom selects restore the selected option's keyboard tab stop after a change or reset.
+- **Fixed:** drawer clicks inside the panel keep it open, hover tooltips dismiss on Escape, and bubbling toast events create one notification.
+- **Fixed:** navigation menus handle repeated clicks and light dismissal without reopening from a pending hover.
+- **Fixed:** tabs honor authored `aria-controls`, tree selection survives collapsing and selecting visible items, and resize handles apply drag deltas to the correct panel.
+
+- **Fixed:** carousel keyboard reachability, RTL and rapid navigation, reduced motion, and autoplay focus handling.
+- **Fixed:** pagination focus restoration, nested accordions, resize cancellation, and switch drag cancellation.
+- **Fixed:** submenu activation and expanded state, tooltip hoverability, and toast pause coordination.
+- **Fixed:** file drops respect disabled and single-file controls; custom selects reflect disabled state into their form mirror.
+- **Fixed:** calendar year and focused-day navigation, tree disabled-child traversal, and listbox initial and disabled states.
+
+- **Fixed:** listbox and custom select typeahead keep the roving tab stop aligned with keyboard focus.
+
+- **Fixed:** decorative skeletons use the valid presentation role by default.
+
+- **Fixed:** carousel slide and indicator state when its offset parent differs from its scroll container.
+
+- **Fixed:** disabled toggles and tabs, toolbar focus navigation and nested keyboard handling, and popup reopening after trigger dismissal.
+
+- **Fixed:** disabled menu items no longer activate, and Space activates a focused item once.
+- **Fixed:** custom select form reset restores the initial selection, and explicit accessible names reach the trigger and listbox.
+- **Fixed:** initializers include a matching root and safely no-op without a document.
+- **Fixed:** the automatic component entry is retained by bundlers and can be imported without a document.
 
 The `tlx-*` element surface: the package becomes "Radix-style primitives,
 as HTML". Tags are kebab-case (`<tlx-tree>`, `<tlx-switch>`) — the spelling
@@ -96,13 +135,13 @@ ships, in framework-free HTML plus JavaScript.
   tree, toast, calendar, date-picker, input-otp, toggle, toggle-group,
   resizable, file-field. `initComponents` runs all of them;
   `./components/auto` self-initializes on load.
-- The contract matches `@toloxia-beta/primitives-react`: ARIA attributes carry
+- The contract matches `@toloxia/react-primitives`: ARIA attributes carry
   state, `data-state="open|closed"` marks poppable parts, `tlx:change`
   events carry values. Poppable panels ride the Popover API (light dismiss,
   `Esc`, top layer); CSS anchor positioning places context menus.
 - Families the browser already covers (`<details>`, `<dialog>`, `[popover]`,
   native controls) stay markup-only and are documented in
-  NATIVE-PATTERNS.md, not given JavaScript.
+  nativePatterns.md, not given JavaScript.
 - Zero dependencies, unchanged. 51 new behavior tests on jsdom fixtures.
 - Deep audit pass over every module. Found and fixed: `aria-disabled="false"`
   parts were filtered out of navigation (and `aria-hidden="false"` was treated
@@ -137,8 +176,8 @@ layer dependency.
 ### Changed (breaking)
 
 - **React primitives removed.** Every React component and behavioral foundation
-  moved to `@toloxia-beta/primitives-react`, unchanged. Update
-  imports: `@toloxia-beta/primitives` → `@toloxia-beta/primitives-react`. The exported
+  moved to `@toloxia/react-primitives`, unchanged. Update
+  imports: `@toloxia-beta/primitives` → `@toloxia/react-primitives`. The exported
   names and `"use client"` boundaries are identical. See
   [MIGRATION.md](./MIGRATION.md).
 - **No framework dependencies.** `react`, `react-dom`, and `@floating-ui/react-dom`
@@ -159,13 +198,13 @@ layer dependency.
   `supportsCustomizableSelect`, `supportsInterestInvokers`, `supportsAriaNotify`,
   `supportsScrollbarGutter`, so progressive enhancement is gated on the platform,
   never on UA sniffing. `lockScroll` now shares the `scrollbar-gutter` probe.
-- [NATIVE-PATTERNS.md](./NATIVE-PATTERNS.md) and
+- [nativePatterns.md](./nativePatterns.md) and
   [MIGRATION.md](./MIGRATION.md).
 
 ### Retained
 
 - The behavior of every primitive is unchanged: it now lives one layer up in
-  `@toloxia-beta/primitives-react`. Nothing was rewritten during the move.
+  `@toloxia/react-primitives`. Nothing was rewritten during the move.
 
 ## 0.3.0 (unreleased)
 

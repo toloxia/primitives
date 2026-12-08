@@ -1,3 +1,5 @@
+import { queryIncludingRoot } from '../internal/query.ts';
+
 /**
  * Toasts: a live region plus an imperative show function. Unstyled: the
  * toaster renders plain elements and state attributes; visual design is the
@@ -19,8 +21,9 @@
  * (5 s default; hover or focus inside pauses it) expires, then
  * `data-state="closed"` and removal after the CSS exit window. When more
  * toasts are live than the region's `max` (5 by default), the oldest are
- * not dismissed: they get `data-state="folded"` plus `aria-hidden="true"`
- * and stay stacked until newer ones leave, then unfold. A
+ * not dismissed: they get `data-state="folded"`, `aria-hidden="true"`, and
+ * `inert`. They unfold when a slot opens if their timer has not expired.
+ * A toast containing focus stays open until focus leaves it. A
  * `[data-tlx-close]` button dismisses immediately. An optional `action`
  * renders as a button that closes the toast on click. A bound region also
  * relays `tlx:toast` CustomEvents fired on `document`, so markup-only code
@@ -37,19 +40,7 @@
  */
 
 import { announce } from '../announce/announce.ts';
-
-export interface ToastInput {
-  title: string;
-  description?: string;
-  /** ms until auto-dismiss; default 5000, `Infinity` disables the timer. */
-  duration?: number;
-  action?: { label: string; onClick: () => void };
-}
-
-export interface Toaster {
-  show(input: ToastInput): HTMLElement;
-  region: HTMLElement;
-}
+import type { ToastInput, Toaster } from '../interfaces/components/toast.ts';
 
 const DEFAULT_DURATION = 5000;
 
@@ -102,7 +93,8 @@ function buildToast(input: ToastInput, dismiss: (element: HTMLElement) => void):
 }
 
 export function createToaster(options: { region?: HTMLElement; max?: number } = {}): Toaster {
-  let region = options.region ?? document.querySelector<HTMLElement>('tlx-toasts, [data-tlx-toasts]');
+  let region =
+    options.region ?? document.querySelector<HTMLElement>('tlx-toasts, [data-tlx-toasts]');
   if (region === null) {
     region = document.createElement('div');
     region.setAttribute('data-tlx-toasts', '');
@@ -123,16 +115,23 @@ export function createToaster(options: { region?: HTMLElement; max?: number } = 
     const firstVisible = Math.max(0, stack.length - max);
     stack.forEach((toast, index) => {
       if (toast.getAttribute('data-state') === 'closed') return;
-      const folded = index < firstVisible;
+      // Never hide the control a person is using when a new toast arrives.
+      const folded = index < firstVisible && !toast.contains(toast.ownerDocument.activeElement);
       toast.setAttribute('data-state', folded ? 'folded' : 'open');
-      if (folded) toast.setAttribute('aria-hidden', 'true');
-      else toast.removeAttribute('aria-hidden');
+      if (folded) {
+        toast.setAttribute('aria-hidden', 'true');
+        toast.setAttribute('inert', '');
+      } else {
+        toast.removeAttribute('aria-hidden');
+        toast.removeAttribute('inert');
+      }
     });
   };
 
   const dismiss = (toast: HTMLElement) => {
     const index = stack.indexOf(toast);
-    if (index !== -1) stack.splice(index, 1);
+    if (index === -1) return;
+    stack.splice(index, 1);
     toast.setAttribute('data-state', 'closed');
     // The element leaves after its exit transition so consumer CSS gets a
     // real animation; the timeout is the fallback for stylesheets without
@@ -141,10 +140,14 @@ export function createToaster(options: { region?: HTMLElement; max?: number } = 
     const remove = () => {
       if (gone) return;
       gone = true;
+      toast.removeEventListener('transitionend', onTransitionEnd);
       toast.remove();
       applyStackStates();
     };
-    toast.addEventListener('transitionend', remove, { once: true });
+    const onTransitionEnd = (event: TransitionEvent) => {
+      if (event.target === toast && event.propertyName === 'opacity') remove();
+    };
+    toast.addEventListener('transitionend', onTransitionEnd);
     setTimeout(remove, 400);
   };
 
@@ -153,6 +156,7 @@ export function createToaster(options: { region?: HTMLElement; max?: number } = 
     stack.push(toast);
     region!.append(toast);
     applyStackStates();
+    toast.addEventListener('focusout', () => queueMicrotask(applyStackStates));
     announce(`${input.title}${input.description === undefined ? '' : `. ${input.description}`}`);
 
     const total = input.duration ?? DEFAULT_DURATION;
@@ -176,10 +180,25 @@ export function createToaster(options: { region?: HTMLElement; max?: number } = 
           timer = setTimeout(() => dismiss(toast), remaining);
         }
       };
-      toast.addEventListener('pointerenter', pause);
-      toast.addEventListener('pointerleave', arm);
-      toast.addEventListener('focusin', pause);
-      toast.addEventListener('focusout', arm);
+      let hovered = false;
+      let focused = false;
+      toast.addEventListener('pointerenter', () => {
+        hovered = true;
+        pause();
+      });
+      toast.addEventListener('pointerleave', () => {
+        hovered = false;
+        if (!focused) arm();
+      });
+      toast.addEventListener('focusin', () => {
+        focused = true;
+        pause();
+      });
+      toast.addEventListener('focusout', event => {
+        if (event.relatedTarget instanceof Node && toast.contains(event.relatedTarget)) return;
+        focused = false;
+        if (!hovered) arm();
+      });
     }
 
     return toast;
@@ -190,12 +209,15 @@ export function createToaster(options: { region?: HTMLElement; max?: number } = 
   return toaster;
 }
 
-function initToasters(root: ParentNode = document): void {
-  for (const region of root.querySelectorAll<HTMLElement>('tlx-toasts, [data-tlx-toasts]')) {
+function initToasters(
+  root: ParentNode | undefined = typeof document === 'undefined' ? undefined : document,
+): void {
+  if (root === undefined) return;
+  for (const region of queryIncludingRoot<HTMLElement>(root, 'tlx-toasts, [data-tlx-toasts]')) {
     if (region.dataset.tlxToastsBound === 'true') continue;
     region.dataset.tlxToastsBound = 'true';
     createToaster({ region, max: 5 });
-    region.addEventListener('tlx:toast', (event) => {
+    region.addEventListener('tlx:toast', event => {
       const detail = (event as CustomEvent).detail ?? {};
       if (typeof detail.title === 'string') toasterByRegion.get(region)?.show(detail);
     });
@@ -206,9 +228,12 @@ function initToasters(root: ParentNode = document): void {
   const flag = win as unknown as Record<string, boolean>;
   if (flag.__tlxToastRelay === true) return;
   flag.__tlxToastRelay = true;
-  win.document.addEventListener('tlx:toast', (event) => {
+  win.document.addEventListener('tlx:toast', event => {
     const detail = (event as CustomEvent).detail ?? {};
     if (typeof detail.title !== 'string') return;
+    // A bound region already handles events originating in its subtree.
+    if (event.composedPath().some(node => node instanceof HTMLElement && toasterByRegion.has(node)))
+      return;
     const region = document.querySelector<HTMLElement>('tlx-toasts, [data-tlx-toasts]');
     const toaster = region === null ? undefined : toasterByRegion.get(region);
     toaster?.show(detail);
@@ -216,3 +241,5 @@ function initToasters(root: ParentNode = document): void {
 }
 
 export { initToasters };
+
+export type { ToastInput, Toaster } from '../interfaces/components/toast.ts';

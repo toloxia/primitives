@@ -7,7 +7,7 @@
  * - **CSS** (imported, not exported here): design tokens, cascade layers,
  *   `:focus-visible`, reduced-motion, forced-colors, RTL-safe logical
  *   properties, and styling for native HTML controls via `tx-*` classes.
- *   See the `style/` entry points in `package.json` and `NATIVE-PATTERNS.md`.
+ *   See the `style/` entry points in `package.json` and `nativePatterns.md`.
  * - **Minimal DOM utilities**: the few behaviors the browser does not expose
  *   to JavaScript-free markup, a live-region announcer, tabbable-element
  *   queries used by focus trapping, modal scroll-locking, and pure calendar
@@ -15,7 +15,6 @@
  *
  * It has no dependency on React, React DOM, Next.js, or any styling layer, so
  * a plain HTML/CSS project can consume it without installing a framework.
- * React-specific behavior lives in `@toloxia-beta/primitives-react`.
  *
  * @packageDocumentation
  */
@@ -42,7 +41,7 @@ export {
 
 // ─── Modal scroll lock ──────────────────────────────────────────────────────
 // Layout-preserving background lock for native <dialog> and overlays.
-export { lockScroll, __scrollLockCountForTests } from './dom/scroll-lock.ts';
+export { lockScroll, __scrollLockCountForTests } from './dom/scrollLock.ts';
 
 // ─── Capability detection ─────────────────────────────────────────────────
 // Feature probes (never UA sniffing) so a native-first layer picks the platform
@@ -80,8 +79,8 @@ export {
   toCalendarDate,
   toISODate,
   toLocalDate,
-} from './date/date-math.ts';
-export type { CalendarDate, CalendarMonthCell } from './date/date-math.ts';
+} from './date/dateMath.ts';
+export type { CalendarDate, CalendarMonthCell } from './date/dateMath.ts';
 
 // ─── Element surface ─────────────────────────────────────────────────────────
 // `initTlxElements()` binds the kebab-case `tlx-*` authoring surface: roles,
@@ -106,15 +105,15 @@ export { initCarousels } from './components/carousel.ts';
 export { initCalendars, createCalendar, renderMonth } from './components/calendar.ts';
 export type { CalendarParts } from './components/calendar.ts';
 export { initComboboxes } from './components/combobox.ts';
-export { initContextMenus } from './components/context-menu.ts';
-export { initDatePickers } from './components/date-picker.ts';
+export { initContextMenus } from './components/contextMenu.ts';
+export { initDatePickers } from './components/datePicker.ts';
 export { initDrawers } from './components/drawer.ts';
-export { initFileFields } from './components/file-field.ts';
+export { initFileFields } from './components/fileField.ts';
 export { initListboxes } from './components/listbox.ts';
 export { initMenus } from './components/menu.ts';
 export { initMenubars } from './components/menubar.ts';
-export { initNavigationMenus } from './components/navigation-menu.ts';
-export { initOtp } from './components/input-otp.ts';
+export { initNavigationMenus } from './components/navigationMenu.ts';
+export { initOtp } from './components/inputOtp.ts';
 export { initPaginations, pageWindow } from './components/pagination.ts';
 export { initResizables } from './components/resizable.ts';
 export { initSelects } from './components/select.ts';
@@ -123,7 +122,7 @@ export { initTabs } from './components/tabs.ts';
 export { initToasters, createToaster } from './components/toast.ts';
 export type { Toaster, ToastInput } from './components/toast.ts';
 export { initToggles } from './components/toggle.ts';
-export { initToggleGroups } from './components/toggle-group.ts';
+export { initToggleGroups } from './components/toggleGroup.ts';
 export { initToolbars } from './components/toolbar.ts';
 export { initTooltips } from './components/tooltip.ts';
 export { initTrees } from './components/tree.ts';

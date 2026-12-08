@@ -34,6 +34,14 @@ describe('tlx-* elements', () => {
     expect(menu.getAttribute('role')).toBe('dialog');
   });
 
+  it('makes decorative skeletons presentational without overriding authored roles', () => {
+    document.body.innerHTML = '<tlx-skeleton></tlx-skeleton><tlx-skeleton role="status"></tlx-skeleton>';
+    initTlxElements();
+    const skeletons = document.querySelectorAll('tlx-skeleton');
+    expect(skeletons[0]!.getAttribute('role')).toBe('presentation');
+    expect(skeletons[1]!.getAttribute('role')).toBe('status');
+  });
+
   it('keeps an authored button and preserves its type', () => {
     document.body.innerHTML = '<tlx-button><button type="submit">Send</button></tlx-button>';
     initTlxElements();
@@ -406,3 +414,21 @@ describe('hoisting: the interactive contract lands on the control', () => {
     expect(host.getAttribute('data-state')).toBe('unchecked');
   });
 });
+
+  it('activates a checkbox when its external host label is clicked', () => {
+    document.body.innerHTML = '<label for="updates">Updates</label><tlx-checkbox id="updates"></tlx-checkbox>';
+    initTlxElements();
+    document.querySelector<HTMLLabelElement>('label')!.click();
+    expect(document.querySelector<HTMLInputElement>('tlx-checkbox input')!.checked).toBe(true);
+  });
+
+  it('focuses the replacement control when an external host label is clicked', async () => {
+    document.body.innerHTML = '<label for="name">Name</label><tlx-input id="name"></tlx-input>';
+    initTlxElements();
+    const host = document.querySelector<HTMLElement>('tlx-input')!;
+    const replacement = document.createElement('input');
+    host.replaceChildren(replacement);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    document.querySelector<HTMLLabelElement>('label')!.click();
+    expect(document.activeElement).toBe(replacement);
+  });
